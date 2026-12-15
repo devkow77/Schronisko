@@ -37,12 +37,11 @@ import {
 import { userRoleValues, userGenderValues, housingTypeOptions } from "@/constants/user.constants";
 import { adoptionStatusOptions } from "@/constants/adoption.constants";
 import type { Adoption, UserDetails } from "@/types";
-import { formatAdoptionStatus, styleAdoptionStatus } from "@/lib/utils";
+import { formatAdoptionStatus, styleAdoptionStatus, toDateInputValue } from "@/lib/utils";
+import { getApiErrorMessage } from "@/lib/api-error";
 
-const formatDateInput = (value: string | Date | null | undefined) => {
-  if (!value) return "";
-  return new Date(value).toISOString().split("T")[0];
-};
+const formatDateInput = (value: string | Date | null | undefined) =>
+  toDateInputValue(value);
 
 const RETURN_PATHS = ["/admin/pracownicy", "/admin/uzytkownicy"] as const;
 type ReturnPath = (typeof RETURN_PATHS)[number];
@@ -151,8 +150,10 @@ const EditUserPage = () => {
           twoFactorEnabled: res.data.twoFactorEnabled,
           createdAt: res.data.createdAt,
         });
-      } catch {
-        toast.error("Nie udało się pobrać danych użytkownika.");
+      } catch (err) {
+        toast.error(
+          getApiErrorMessage(err, "Nie udało się pobrać danych użytkownika."),
+        );
         navigate(returnTo);
       }
     };
@@ -167,8 +168,10 @@ const EditUserPage = () => {
           withCredentials: true,
         });
         setAdoptions(res.data);
-      } catch {
-        toast.error("Nie udało się pobrać adopcji użytkownika.");
+      } catch (err) {
+        toast.error(
+          getApiErrorMessage(err, "Nie udało się pobrać adopcji użytkownika."),
+        );
       }
     };
 
@@ -365,6 +368,7 @@ const EditUserPage = () => {
                 {...register("fullName")}
                 placeholder="Podaj imię i nazwisko..."
                 className={errors.fullName ? "bg-red-600/20" : ""}
+                aria-invalid={Boolean(errors.fullName)}
               />
               {errors.fullName && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -394,6 +398,7 @@ const EditUserPage = () => {
                 {...register("phoneNumber")}
                 placeholder="np. 500123456"
                 className={errors.phoneNumber ? "bg-red-600/20" : ""}
+                aria-invalid={Boolean(errors.phoneNumber)}
               />
               {errors.phoneNumber && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -414,6 +419,8 @@ const EditUserPage = () => {
                     placeholder="Wybierz rolę"
                     value={field.value}
                     onValueChange={field.onChange}
+                    className={errors.role ? "bg-red-600/20" : undefined}
+                    aria-invalid={Boolean(errors.role)}
                   />
                 )}
               />
@@ -436,6 +443,8 @@ const EditUserPage = () => {
                     placeholder="Wybierz płeć"
                     value={field.value}
                     onValueChange={field.onChange}
+                    className={errors.gender ? "bg-red-600/20" : undefined}
+                    aria-invalid={Boolean(errors.gender)}
                   />
                 )}
               />
@@ -455,6 +464,7 @@ const EditUserPage = () => {
                 max={getMaxDateOfBirth()}
                 {...register("dateOfBirth")}
                 className={errors.dateOfBirth ? "bg-red-600/20" : ""}
+                aria-invalid={Boolean(errors.dateOfBirth)}
               />
               {errors.dateOfBirth && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -471,6 +481,7 @@ const EditUserPage = () => {
                 {...register("city")}
                 placeholder="Podaj miasto..."
                 className={errors.city ? "bg-red-600/20" : ""}
+                aria-invalid={Boolean(errors.city)}
               />
               {errors.city && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -487,6 +498,7 @@ const EditUserPage = () => {
                 {...register("postalCode")}
                 placeholder="np. 00-001"
                 className={errors.postalCode ? "bg-red-600/20" : ""}
+                aria-invalid={Boolean(errors.postalCode)}
               />
               {errors.postalCode && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -503,6 +515,7 @@ const EditUserPage = () => {
                 {...register("street")}
                 placeholder="Podaj adres..."
                 className={errors.street ? "bg-red-600/20" : ""}
+                aria-invalid={Boolean(errors.street)}
               />
               {errors.street && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -519,6 +532,7 @@ const EditUserPage = () => {
                 {...register("adminNote")}
                 placeholder="Opcjonalna notatka widoczna dla pracowników..."
                 className={`${errors.adminNote ? "bg-red-600/20" : ""} h-50 resize-none`}
+                aria-invalid={Boolean(errors.adminNote)}
               />
               {errors.adminNote && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -538,6 +552,8 @@ const EditUserPage = () => {
                     placeholder="Wybierz typ mieszkania"
                     value={field.value ?? null}
                     onValueChange={field.onChange}
+                    className={errors.housingType ? "bg-red-600/20" : undefined}
+                    aria-invalid={Boolean(errors.housingType)}
                   />
                 )}
               />

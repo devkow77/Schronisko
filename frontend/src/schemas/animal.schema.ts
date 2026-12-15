@@ -38,6 +38,53 @@ export const animalEnergyLevelValues = AnimalEnergyLevelEnum.options;
 export const animalStatusValues = AnimalStatusEnum.options;
 export const animalHealthStatusValues = AnimalHealthStatusEnum.options;
 
+export const NEW_STATUS_WINDOW_DAYS = 7;
+
+export const NEW_STATUS_EXPIRED_MESSAGE =
+  "Po 7 dniach od znalezienia nie można ustawić statusu „Nowy”.";
+
+const WARSAW_TIME_ZONE = "Europe/Warsaw";
+
+const toWarsawDateKey = (value: string | Date) => {
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return value;
+  }
+
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: WARSAW_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+};
+
+const addDaysToDateKey = (key: string, days: number) => {
+  const [year, month, day] = key.split("-").map(Number);
+  const utc = new Date(Date.UTC(year, month - 1, day));
+  utc.setUTCDate(utc.getUTCDate() + days);
+  return utc.toISOString().slice(0, 10);
+};
+
+export const isNewStatusWindowOver = (foundAt: unknown) => {
+  if (typeof foundAt !== "string" && !(foundAt instanceof Date)) return false;
+
+  const foundKey = toWarsawDateKey(foundAt);
+  const todayKey = toWarsawDateKey(new Date());
+  if (!foundKey || !todayKey) return false;
+
+  return todayKey >= addDaysToDateKey(foundKey, NEW_STATUS_WINDOW_DAYS);
+};
+
+export const getSelectableAnimalStatuses = (
+  foundAt: string | Date | null | undefined,
+) =>
+  isNewStatusWindowOver(foundAt)
+    ? animalStatusValues.filter((status) => status !== "NOWY")
+    : [...animalStatusValues];
+
 const startOfToday = () => {
   const date = new Date();
   date.setHours(0, 0, 0, 0);
@@ -127,6 +174,14 @@ export const animalSchema = z.object({
   lovesAffection: z.boolean().default(false),
   poorlyToleratesShelter: z.boolean().default(false),
   imageUrl: z.array(z.string()).max(5, "Możesz dodać maksymalnie 5 zdjęć."),
+}).superRefine((data, ctx) => {
+  if (data.status === "NOWY" && isNewStatusWindowOver(data.foundAt)) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["status"],
+      message: NEW_STATUS_EXPIRED_MESSAGE,
+    });
+  }
 });
 
 export type AnimalFormData = z.infer<typeof animalSchema>;

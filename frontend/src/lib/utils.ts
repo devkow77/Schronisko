@@ -5,6 +5,26 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+const WARSAW_TIME_ZONE = "Europe/Warsaw";
+
+/** Data do pola input type="date", liczona w strefie Warszawy, nie w UTC. */
+export const toDateInputValue = (value?: string | Date | null) => {
+  if (!value) return "";
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return value;
+  }
+
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: WARSAW_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+};
+
 // ANIMALS
 export const styleAnimalStatus = (status: string) => {
   let styles: string = "";
@@ -60,6 +80,38 @@ export const styleAnimalNeed = (count: number) => {
 export const styleEmptyField = (field: unknown) => {
   if (field === null) return "text-red-800";
   return "text-black";
+};
+
+const startOfLocalDay = (date: Date) => {
+  const value = new Date(date);
+  value.setHours(0, 0, 0, 0);
+  return value;
+};
+
+/** Dziś albo w ciągu najbliższych 7 dni — wyróżnienie na czerwono. */
+export const isVisitWithinWeek = (
+  value: string | Date | null | undefined,
+) => {
+  if (!value) return false;
+
+  const visitDay = startOfLocalDay(new Date(value));
+  if (Number.isNaN(visitDay.getTime())) return false;
+
+  const today = startOfLocalDay(new Date());
+  const lastDay = new Date(today);
+  lastDay.setDate(lastDay.getDate() + 7);
+
+  return visitDay >= today && visitDay <= lastDay;
+};
+
+/** Termin już minął — szare wyróżnienie, osobno od nadchodzących wizyt. */
+export const isVisitOverdue = (value: string | Date | null | undefined) => {
+  if (!value) return false;
+
+  const visitDay = startOfLocalDay(new Date(value));
+  if (Number.isNaN(visitDay.getTime())) return false;
+
+  return visitDay < startOfLocalDay(new Date());
 };
 
 export const formatAnimalGender = (gender: string) =>

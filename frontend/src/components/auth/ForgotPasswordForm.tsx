@@ -49,6 +49,7 @@ const ForgotPasswordForm = () => {
       <Input
         {...register("email")}
         className={`mt-2 mb-4 ${errors.email ? "bg-red-600/20" : ""}`}
+        aria-invalid={Boolean(errors.email)}
         placeholder="Podaj email powiązany z kontem..."
         autoFocus
       />

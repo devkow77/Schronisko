@@ -15,6 +15,7 @@ type SelectorProps = {
   value: string | null;
   onValueChange: (v: string | null) => void;
   className?: string;
+  "aria-invalid"?: boolean;
 };
 
 const toOptions = (items: string[] | LabelValueType[]): LabelValueType[] =>
@@ -28,16 +29,30 @@ const SingleValueSelector = ({
   value,
   onValueChange,
   className,
+  "aria-invalid": ariaInvalid,
 }: SelectorProps) => {
   const options = toOptions(items);
+
+  const itemToStringLabel = (itemValue: string | null) => {
+    const candidate = itemValue as string | LabelValueType | null;
+    if (candidate && typeof candidate === "object" && "label" in candidate) {
+      return candidate.label;
+    }
+
+    const key = candidate == null ? "" : String(candidate);
+    return options.find((option) => option.value === key)?.label ?? key;
+  };
 
   return (
     <Combobox
       items={options}
       value={value}
-      onValueChange={(val) => onValueChange(val)}
+      onValueChange={(val) => {
+        if (typeof val === "string" || val == null) onValueChange(val);
+      }}
+      itemToStringLabel={itemToStringLabel}
     >
-      <ComboboxChips className={className}>
+      <ComboboxChips className={className} aria-invalid={ariaInvalid}>
         <ComboboxChipsInput placeholder={placeholder} />
       </ComboboxChips>
       <ComboboxContent>

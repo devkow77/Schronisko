@@ -70,13 +70,14 @@ const RegisterForm = () => {
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)}>
+    <form onSubmit={handleSubmit(onSubmit)} noValidate>
       <Label required>Imię i nazwisko</Label>
       <Input
         {...register("fullName")}
         className={`mt-2 mb-4 ${errors.fullName ? "bg-red-600/20" : ""}`}
         placeholder="Podaj swoje imię i nazwisko..."
         autoFocus
+        aria-invalid={Boolean(errors.fullName)}
       />
       {errors.fullName && (
         <p className="-mt-2 mb-4 text-xs font-medium text-red-600 lg:text-sm">
@@ -89,6 +90,7 @@ const RegisterForm = () => {
         {...register("email")}
         className={`mt-2 mb-4 ${errors.email ? "bg-red-600/20" : ""}`}
         placeholder="Podaj swój email..."
+        aria-invalid={Boolean(errors.email)}
       />
       {errors.email && (
         <p className="-mt-2 mb-4 text-xs font-medium text-red-600 lg:text-sm">
@@ -105,6 +107,7 @@ const RegisterForm = () => {
         max={getMaxDateOfBirth()}
         {...register("dateOfBirth")}
         className={`mt-2 mb-4 ${errors.dateOfBirth ? "bg-red-600/20" : ""}`}
+        aria-invalid={Boolean(errors.dateOfBirth)}
       />
       {errors.dateOfBirth && (
         <p className="-mt-2 mb-4 text-xs font-medium text-red-600 lg:text-sm">
@@ -117,6 +120,7 @@ const RegisterForm = () => {
         {...register("password")}
         className={errors.password ? "bg-red-600/20" : ""}
         placeholder="Podaj swoje hasło..."
+        aria-invalid={Boolean(errors.password)}
       />
       {errors.password && (
         <p className="-mt-2 mb-4 text-xs font-medium text-red-600 lg:text-sm">
@@ -129,6 +133,7 @@ const RegisterForm = () => {
         {...register("confirmPassword")}
         className={errors.confirmPassword ? "bg-red-600/20" : ""}
         placeholder="Powtórz swoje hasło..."
+        aria-invalid={Boolean(errors.confirmPassword)}
       />
       {errors.confirmPassword && (
         <p className="-mt-2 mb-4 text-xs font-medium text-red-600 lg:text-sm">

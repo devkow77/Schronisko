@@ -7,6 +7,7 @@ import {
   getDailyCareStatus,
   getDailyCareWorkersProgress,
   getMyDailyCareTasks,
+  getUpcomingVisitsStatus,
   getUniqueAnimal,
   updateAnimalDailyCare,
   updateUniqueAnimal,
@@ -44,6 +45,12 @@ router.get(
   authorizeRoles(Role.PRACOWNIK, Role.ADMINISTRATOR),
   getAnimalNeedsStatus,
 ); // -- Sprawdza czy zwierze ma aktywne potrzeby -- //
+router.get(
+  '/upcoming-visits/status',
+  authenticateUser,
+  authorizeRoles(Role.PRACOWNIK, Role.ADMINISTRATOR),
+  getUpcomingVisitsStatus,
+); // -- Czy ktoremus zwierzeciu zostal tydzien lub mniej do wizyty -- //
 router.patch(
   '/:id/daily-care',
   authenticateUser,

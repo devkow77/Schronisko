@@ -607,6 +607,8 @@ const WorkWeekPage = () => {
                     onValueChange={(value) =>
                       field.onChange(value?.toUpperCase() ?? "A")
                     }
+                    className={errors.zone ? "bg-red-600/20" : undefined}
+                    aria-invalid={Boolean(errors.zone)}
                   />
                 )}
               />
@@ -626,6 +628,7 @@ const WorkWeekPage = () => {
                 max={maxDate}
                 {...register("dateFrom")}
                 className={errors.dateFrom ? "bg-red-600/20" : undefined}
+                aria-invalid={Boolean(errors.dateFrom)}
               />
               {errors.dateFrom && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -643,6 +646,7 @@ const WorkWeekPage = () => {
                 max={maxDate}
                 {...register("dateTo")}
                 className={errors.dateTo ? "bg-red-600/20" : undefined}
+                aria-invalid={Boolean(errors.dateTo)}
               />
               {errors.dateTo && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">

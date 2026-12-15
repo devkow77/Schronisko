@@ -34,7 +34,7 @@ const buildAnimalPayload = (
   status: 'NOWY',
   healthStatus: 'ZDROWY',
   nextVisitDate: null,
-  foundAt: new Date('2026-01-15T12:00:00.000Z').toISOString(),
+  foundAt: new Date().toISOString(),
   foundLocation: 'Rzeszów',
   imageUrl: ['https://example.com/burek.jpg'],
   isSterilized: true,
@@ -200,6 +200,26 @@ describe('Animal CRUD - Testy integracyjne', () => {
         'Data znalezienia zwierzecia jest nieprawidlowa!',
       );
     });
+
+    it('Zwraca CONFLICT gdy status NOWY jest ustawiany po 7 dniach od znalezienia', async () => {
+      const eightDaysAgo = new Date();
+      eightDaysAgo.setDate(eightDaysAgo.getDate() - 8);
+
+      const res = await adminAgent.post('/api/animals').send(
+        buildAnimalPayload({
+          name: 'Latek',
+          cageId: secondCageId,
+          status: 'NOWY',
+          foundAt: eightDaysAgo.toISOString(),
+          description: 'Zwierzę znalezione ponad tydzień temu.',
+        }),
+      );
+
+      expect(res.status).toBe(StatusCodes.CONFLICT);
+      expect(res.body.msg).toBe(
+        'Po 7 dniach od znalezienia nie można ustawić statusu Nowy!',
+      );
+    });
   });
 
   describe('GET /api/animals', () => {
@@ -342,6 +362,30 @@ describe('Animal CRUD - Testy integracyjne', () => {
       expect(res.body.msg).toBe(
         'Data znalezienia zwierzecia jest nieprawidlowa!',
       );
+    });
+
+    it('Zwraca CONFLICT gdy admin zmienia status na NOWY po 7 dniach', async () => {
+      const eightDaysAgo = new Date();
+      eightDaysAgo.setDate(eightDaysAgo.getDate() - 8);
+
+      const res = await adminAgent
+        .patch(`/api/animals/${createdAnimalId}`)
+        .send(
+          buildAnimalPayload({
+            cageId: freeCageId,
+            status: 'NOWY',
+            foundAt: eightDaysAgo.toISOString(),
+            description: 'Próba przywrócenia statusu Nowy po tygodniu.',
+          }),
+        );
+
+      expect(res.status).toBe(StatusCodes.CONFLICT);
+      expect(res.body.msg).toBe(
+        'Po 7 dniach od znalezienia nie można ustawić statusu Nowy!',
+      );
+
+      const current = await publicAgent.get(`/api/animals/${createdAnimalId}`);
+      expect(current.body.status).not.toBe('NOWY');
     });
   });
 

@@ -11,7 +11,10 @@ import {
   BadRequestError,
   DEFAULT_PAGE_SIZE,
   getTodayRange,
+  getUpcomingVisitRange,
+  findAnimalsOrderedByActiveNeeds,
   getValidAnimalId,
+  isNewStatusWindowOver,
   mapAnimalDetail,
   mapAnimalListItem,
   parseAnimalsQuery,
@@ -138,7 +141,8 @@ const mapAnimalsWithZoneWorkers = <
 // 1. POBIERZ WSZYSTKIE ZWIERZETA (OBSLUGA PAGINACJI JEZELI PODANO PARAMETRY)
 export const getAnimals = async (req: Request, res: Response) => {
   try {
-    const { take, skip, page, orderBy, where } = await parseAnimalsQuery(req);
+    const { take, skip, page, orderBy, needsCountSort, where } =
+      await parseAnimalsQuery(req);
     // -- Flaga czy zwrócic dane z dzisiejszej obsługi -- //
     const includeDailyCare = req.query.dailyCare === 'true';
     const select = getAnimalListSelect(includeDailyCare);
@@ -146,6 +150,29 @@ export const getAnimals = async (req: Request, res: Response) => {
     // -- Jezeli zwracamy dane z dziesiejszej obslugi a nie podamy statusu to zwracamy bez adoptowanych zwierząt -- //
     if (includeDailyCare && where.status === undefined) {
       where.status = { not: AnimalStatus.ADOPTOWANY };
+    }
+
+    if (needsCountSort) {
+      const pageSize = take ?? DEFAULT_PAGE_SIZE;
+      const [{ animals, total }, zoneWorkers] = await Promise.all([
+        findAnimalsOrderedByActiveNeeds({
+          where,
+          select,
+          direction: needsCountSort,
+          skip: page !== undefined ? skip : undefined,
+          take: page !== undefined ? pageSize : take,
+        }),
+        includeDailyCare ? getTodayZoneWorkersMap() : Promise.resolve(null),
+      ]);
+      const mapped = mapAnimalsWithZoneWorkers(animals, zoneWorkers);
+
+      if (page !== undefined) {
+        return res
+          .status(StatusCodes.OK)
+          .json(paginate(mapped, total, page, pageSize));
+      }
+
+      return res.status(StatusCodes.OK).json(mapped);
     }
 
     // -- Jesli page jest ustawiony, uzywamy paginacji -- //
@@ -263,6 +290,12 @@ export const updateUniqueAnimal = async (req: Request, res: Response) => {
         .status(StatusCodes.NOT_FOUND)
         .json({ msg: 'Zwierze nie istnieje!' });
 
+    if (existing.status === AnimalStatus.ADOPTOWANY) {
+      return res.status(StatusCodes.CONFLICT).json({
+        msg: 'Nie można edytować danych adoptowanego zwierzęcia!',
+      });
+    }
+
     const todayTime = new Date().getTime();
     const data = parsedBody.data;
 
@@ -290,15 +323,18 @@ export const updateUniqueAnimal = async (req: Request, res: Response) => {
         .json({ msg: 'Data nastepnej wizyty jest nieprawidlowa!' });
     }
 
-    // -- Adoptowane zwierzę opuszcza klatkę -- //
-    const isAdopted = data.status === AnimalStatus.ADOPTOWANY;
-    const updateData = isAdopted ? { ...data, cageId: null } : data;
+    // Status zmienia tylko wniosek adopcyjny.
+    // Po 7 dniach „Nowy” przechodzi sam na „Szuka domu”.
+    const status =
+      existing.status === AnimalStatus.NOWY &&
+      isNewStatusWindowOver(new Date(data.foundAt))
+        ? AnimalStatus.SZUKA_DOMU
+        : existing.status;
+    const updateData = { ...data, status };
 
-    if (!isAdopted) {
-      const cageCheck = await assertCageAvailable(data.cageId, numericId);
-      if (!cageCheck.ok) {
-        return res.status(cageCheck.status).json({ msg: cageCheck.msg });
-      }
+    const cageCheck = await assertCageAvailable(data.cageId, numericId);
+    if (!cageCheck.ok) {
+      return res.status(cageCheck.status).json({ msg: cageCheck.msg });
     }
 
     const updatedAnimal = await prisma.animal.update({
@@ -332,6 +368,23 @@ export const deleteUniqueAnimal = async (req: Request, res: Response) => {
       .json({ msg: 'Nieprawidlowe ID zwierzecia!' });
 
   try {
+    const existing = await prisma.animal.findUnique({
+      where: { id: numericId },
+      select: { status: true },
+    });
+
+    if (!existing) {
+      return res
+        .status(StatusCodes.NOT_FOUND)
+        .json({ msg: 'Zwierze nie istnieje!' });
+    }
+
+    if (existing.status === AnimalStatus.ADOPTOWANY) {
+      return res.status(StatusCodes.CONFLICT).json({
+        msg: 'Nie można usunąć adoptowanego zwierzęcia!',
+      });
+    }
+
     await prisma.animal.delete({ where: { id: numericId } });
     return res
       .status(StatusCodes.OK)
@@ -638,6 +691,28 @@ export const getMyDailyCareTasks = async (req: AuthRequest, res: Response) => {
 };
 
 // 6. SPRAWDZA CZY ZWIERZE MA AKTYWNE POTRZEBY
+export const getUpcomingVisitsStatus = async (
+  _req: Request,
+  res: Response,
+) => {
+  try {
+    const { start, end } = getUpcomingVisitRange();
+    const upcomingVisitsCount = await prisma.animal.count({
+      where: {
+        nextVisitDate: { gte: start, lt: end },
+      },
+    });
+
+    return res.status(StatusCodes.OK).json({
+      hasUpcomingVisit: upcomingVisitsCount > 0,
+    });
+  } catch (err) {
+    return res
+      .status(StatusCodes.INTERNAL_SERVER_ERROR)
+      .json({ msg: 'Wewnetrzny blad serwera!' });
+  }
+};
+
 export const getAnimalNeedsStatus = async (_req: Request, res: Response) => {
   try {
     const activeNeedsCount = await prisma.animalNeed.count({
@@ -691,15 +766,15 @@ export const createAnimal = async (req: Request, res: Response) => {
         .json({ msg: 'Data nastepnej wizyty jest nieprawidlowa!' });
     }
 
-    const isAdopted = data.status === AnimalStatus.ADOPTOWANY;
-    const createData = isAdopted ? { ...data, cageId: null } : data;
+    // Nowe zwierzę dostaje status samo: 7 dni „Nowy”, potem „Szuka domu”.
+    const status = isNewStatusWindowOver(new Date(data.foundAt))
+      ? AnimalStatus.SZUKA_DOMU
+      : AnimalStatus.NOWY;
+    const createData = { ...data, status };
 
-    // -- Adoptowane zwierzę nie zajmuje klatki -- //
-    if (!isAdopted) {
-      const cageCheck = await assertCageAvailable(data.cageId);
-      if (!cageCheck.ok) {
-        return res.status(cageCheck.status).json({ msg: cageCheck.msg });
-      }
+    const cageCheck = await assertCageAvailable(data.cageId);
+    if (!cageCheck.ok) {
+      return res.status(cageCheck.status).json({ msg: cageCheck.msg });
     }
 
     // -- Tworzymy nowe zwierze -- //

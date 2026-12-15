@@ -18,6 +18,7 @@ import {
   TableRow,
 } from "@/components/ui";
 import axios from "axios";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { vetSchema, type VetFormData } from "@/schemas/vet.schema";
 import type { MedicalRecord, Vet } from "@/types";
 import {
@@ -77,8 +78,10 @@ const EditVetPage = () => {
           phone: res.data.phone,
           clinic: res.data.clinic,
         });
-      } catch {
-        toast.error("Nie udało się pobrać danych weterynarza.");
+      } catch (err) {
+        toast.error(
+          getApiErrorMessage(err, "Nie udało się pobrać danych weterynarza."),
+        );
         navigate("/admin/weterynarze");
       }
     };
@@ -93,8 +96,13 @@ const EditVetPage = () => {
           `/api/medical-records?vetId=${id}`,
         );
         setMedicalRecords(res.data);
-      } catch {
-        toast.error("Nie udało się pobrać raportów medycznych weterynarza.");
+      } catch (err) {
+        toast.error(
+          getApiErrorMessage(
+            err,
+            "Nie udało się pobrać raportów medycznych weterynarza.",
+          ),
+        );
       }
     };
 
@@ -186,6 +194,7 @@ const EditVetPage = () => {
                 {...register("name")}
                 placeholder="np. dr Anna Kowalczyk"
                 className={errors.name ? "bg-red-600/20" : ""}
+                aria-invalid={Boolean(errors.name)}
               />
               {errors.name && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -201,6 +210,7 @@ const EditVetPage = () => {
                 {...register("phone")}
                 placeholder="np. 17 123 45 67"
                 className={errors.phone ? "bg-red-600/20" : ""}
+                aria-invalid={Boolean(errors.phone)}
               />
               {errors.phone && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -216,6 +226,7 @@ const EditVetPage = () => {
                 {...register("clinic")}
                 placeholder="np. Przychodnia Weterynaryjna „Azyl” Rzeszów"
                 className={errors.clinic ? "bg-red-600/20" : ""}
+                aria-invalid={Boolean(errors.clinic)}
               />
               {errors.clinic && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">

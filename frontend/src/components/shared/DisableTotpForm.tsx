@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui";
 import axios from "axios";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { toast } from "sonner";
 import { useNavigate } from "react-router";
 
@@ -25,8 +26,7 @@ const DisableTotpForm = () => {
       await logout();
       navigate("/login");
     } catch (err) {
-      console.error("Błąd wyłączania 2FA:", err);
-      toast.error("Wystąpił nieoczekiwany błąd");
+      toast.error(getApiErrorMessage(err, "Wystąpił nieoczekiwany błąd"));
     } finally {
       setLoading(false);
     }

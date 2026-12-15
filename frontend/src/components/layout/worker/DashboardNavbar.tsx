@@ -20,7 +20,9 @@ const pendingMedicalRecordsQueryKey = [
   "medical-records",
   "pending-count",
 ] as const;
+const upcomingVisitsQueryKey = ["animals", "upcoming-visits-status"] as const;
 
+const animalsHref = "/pracownik/zwierzeta";
 const dailyTasksHref = "/pracownik/moje-obowiazki";
 const adoptionsHref = "/admin/adopcje";
 const medicalRecordsHref = "/pracownik/raporty-medyczne";
@@ -48,6 +50,13 @@ const getPendingAdoptionsCount = async () => {
   return res.data.total;
 };
 
+const getUpcomingVisitsStatus = async () => {
+  const res = await axios.get<{ hasUpcomingVisit: boolean }>(
+    "/api/animals/upcoming-visits/status",
+  );
+  return res.data;
+};
+
 const getPendingMedicalRecordsCount = async () => {
   const res = await axios.get<{ total: number }>(
     "/api/medical-records?page=1&limit=1&status=DO_REALIZACJI",
@@ -58,7 +67,7 @@ const getPendingMedicalRecordsCount = async () => {
 const workerOptions: DashboardNavOption[] = [
   {
     icon: PawPrint,
-    href: "/pracownik/zwierzeta",
+    href: animalsHref,
     name: "Zarządzaj zwierzętami",
   },
   {
@@ -148,6 +157,12 @@ const DashboardNavbar = () => {
     refetchOnWindowFocus: true,
   });
 
+  const { data: upcomingVisitsStatus } = useQuery({
+    queryKey: upcomingVisitsQueryKey,
+    queryFn: getUpcomingVisitsStatus,
+    refetchOnWindowFocus: true,
+  });
+
   const { data: pendingMedicalRecordsCount = 0 } = useQuery({
     queryKey: pendingMedicalRecordsQueryKey,
     queryFn: getPendingMedicalRecordsCount,
@@ -169,6 +184,12 @@ const DashboardNavbar = () => {
     warningHrefs.add(medicalRecordsHref);
   }
 
+  const hasUpcomingVisit = upcomingVisitsStatus?.hasUpcomingVisit === true;
+
+  if (hasUpcomingVisit) {
+    warningHrefs.add(animalsHref);
+  }
+
   const activeNeedsCount = animalNeedsStatus?.activeNeedsCount ?? 0;
 
   if (activeNeedsCount > 0) {
@@ -182,6 +203,14 @@ const DashboardNavbar = () => {
           <div
             className={`${getCardClassName(option.href, location.pathname, warningHrefs, criticalHrefs)} relative grid aspect-square place-items-center p-2 text-center font-medium`}
           >
+            {option.href === animalsHref && hasUpcomingVisit && (
+              <span
+                className="absolute -top-2 -right-2 grid size-10 place-items-center rounded-full bg-red-800 text-sm font-semibold text-white"
+                title="Zbliża się wizyta weterynaryjna"
+              >
+                !
+              </span>
+            )}
             {option.href === adoptionsHref && pendingAdoptionsCount > 0 && (
               <span className="absolute -top-2 -right-2 grid size-10 place-items-center rounded-full bg-red-800 text-sm font-semibold text-white">
                 {pendingAdoptionsCount > 99 ? "+99" : pendingAdoptionsCount}

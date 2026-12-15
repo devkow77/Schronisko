@@ -56,6 +56,7 @@ const TotpLoginForm = ({ tempToken }: Props) => {
           autoFocus
           maxLength={6}
           className={`mt-2 ${errors.code ? "bg-red-600/20" : ""}`}
+          aria-invalid={Boolean(errors.code)}
           {...register("code")}
         />
         {errors.code && (

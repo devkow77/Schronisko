@@ -20,6 +20,7 @@ import {
   Textarea,
 } from "@/components/ui";
 import axios from "axios";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { ArrowRight } from "lucide-react";
 import { toast } from "sonner";
 import { AnimalAvatar, DashboardPage, UserAvatar } from "@/components/shared";
@@ -225,7 +226,7 @@ const PartySummarySkeleton = ({ alignEnd = false }: { alignEnd?: boolean }) => (
       alignEnd && "sm:justify-end",
     )}
   >
-    <Skeleton className="size-14 shrink-0 rounded-full md:size-16" />
+    <Skeleton className="size-28 shrink-0 rounded-full md:size-36" />
     <div className={cn("min-w-0 space-y-2", alignEnd && "sm:text-right")}>
       <Skeleton className={cn("h-3 w-24", alignEnd && "sm:ml-auto")} />
       <Skeleton className={cn("h-5 w-36", alignEnd && "sm:ml-auto")} />
@@ -341,8 +342,10 @@ const EditAdoptionPage = () => {
           message: res.data.message || "",
           employeeNote: res.data.employeeNote || "",
         });
-      } catch {
-        toast.error("Nie udało się pobrać danych adopcji.");
+      } catch (err) {
+        toast.error(
+          getApiErrorMessage(err, "Nie udało się pobrać danych adopcji."),
+        );
         navigate("/admin/adopcje");
       } finally {
         setIsLoading(false);
@@ -410,8 +413,10 @@ const EditAdoptionPage = () => {
 
       toast.success("Wniosek został zaktualizowany.");
       navigate("/admin/adopcje");
-    } catch {
-      toast.error("Nie udało się zaktualizować wniosku.");
+    } catch (err) {
+      toast.error(
+        getApiErrorMessage(err, "Nie udało się zaktualizować wniosku."),
+      );
     } finally {
       setIsConfirming(false);
       setIsConfirmOpen(false);
@@ -471,12 +476,12 @@ const EditAdoptionPage = () => {
             aria-label="Podsumowanie wniosku"
             className="flex flex-col items-stretch gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
           >
-            <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-4">
               <UserAvatar
                 src={user.imageUrl}
                 alt={user.fullName}
-                className="size-14 md:size-16"
-                iconClassName="size-7 md:size-8"
+                className="size-28 md:size-36"
+                iconClassName="size-14 md:size-16"
               />
               <div className="min-w-0">
                 <p className="text-xs font-semibold tracking-wide text-green-900 uppercase md:text-sm">
@@ -496,13 +501,13 @@ const EditAdoptionPage = () => {
               aria-hidden
             />
 
-            <div className="flex min-w-0 flex-1 items-center gap-3 sm:justify-end">
+            <div className="flex min-w-0 flex-1 items-center gap-4 sm:justify-end">
               <AnimalAvatar
                 type={animal.type}
                 src={animal.imageUrl?.[0]}
                 alt={animal.name}
-                className="size-14 md:size-16"
-                iconClassName="size-7 md:size-8"
+                className="size-28 md:size-36"
+                iconClassName="size-14 md:size-16"
               />
               <div className="min-w-0 sm:text-right">
                 <p className="text-xs font-semibold tracking-wide text-green-900 uppercase md:text-sm">
@@ -683,6 +688,7 @@ const EditAdoptionPage = () => {
                       : "Najpierw wybierz decyzję powyżej — wstawimy pasujący szablon."
                   }
                   className={`min-h-40 resize-none lg:min-h-52 ${errors.employeeNote ? "bg-red-600/20" : ""}`}
+                  aria-invalid={Boolean(errors.employeeNote)}
                   disabled={!canDecide}
                 />
                 {errors.employeeNote && (

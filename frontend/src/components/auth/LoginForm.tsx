@@ -78,13 +78,14 @@ const LoginForm = ({ on2FARequired }: LoginFormProps) => {
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)}>
+    <form onSubmit={handleSubmit(onSubmit)} noValidate>
       {/* Email */}
       <Label required>Email</Label>
       <Input
         {...register("email")}
         className={`mt-2 mb-4 ${errors.email ? "bg-red-600/20" : ""}`}
         placeholder="Podaj swój email..."
+        aria-invalid={Boolean(errors.email)}
       />
       {errors.email && (
         <p className="-mt-2 mb-4 text-xs font-medium text-red-600 lg:text-sm">
@@ -98,6 +99,7 @@ const LoginForm = ({ on2FARequired }: LoginFormProps) => {
         {...register("password")}
         className={errors.password ? "bg-red-600/20" : ""}
         placeholder="Podaj swoje hasło..."
+        aria-invalid={Boolean(errors.password)}
       />
       {errors.password && (
         <p className="-mt-2 mb-4 text-xs font-medium text-red-600 lg:text-sm">

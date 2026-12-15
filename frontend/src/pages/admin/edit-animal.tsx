@@ -1,7 +1,7 @@
 "use client";
 
 import { toast } from "sonner";
-import { useNavigate, useParams } from "react-router";
+import { Navigate, useNavigate, useParams } from "react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, Controller } from "react-hook-form";
@@ -15,13 +15,15 @@ import {
   type AnimalFormData,
   getMinNextVisitDate,
   getMaxPastOrTodayDate,
+  isNewStatusWindowOver,
 } from "@/schemas/animal.schema";
+import { formatAnimalStatus, styleAnimalStatus, toDateInputValue } from "@/lib/utils";
+import { getApiErrorMessage } from "@/lib/api-error";
 import type { Animal, Cage } from "@/types";
 import {
   animalTypeValues,
   animalGenderValues,
   animalSizeValues,
-  animalStatusValues,
   animalHealthStatusValues,
   animalEnergyLevelOptions,
 } from "@/constants/animal.constants";
@@ -62,12 +64,12 @@ const EditAnimalPage = () => {
       breed: "",
       energyLevel: "SREDNI",
       traits: "",
-      dateOfBirth: new Date().toISOString().split("T")[0],
+      dateOfBirth: toDateInputValue(new Date()),
       description: "",
       status: "NOWY",
       healthStatus: "ZDROWY",
       nextVisitDate: "",
-      foundAt: new Date().toISOString().split("T")[0],
+      foundAt: toDateInputValue(new Date()),
       foundLocation: "",
       cageId: 0,
       isSterilized: false,
@@ -90,9 +92,20 @@ const EditAnimalPage = () => {
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [deletedImages, setDeletedImages] = useState<string[]>([]);
   const [primaryImageIndex, setPrimaryImageIndex] = useState(0);
+  const [isAdopted, setIsAdopted] = useState(false);
 
   const existingImages = watch("imageUrl") || [];
   const selectedCageId = watch("cageId");
+  const foundAt = watch("foundAt");
+  const status = watch("status");
+  const newStatusLocked = isNewStatusWindowOver(foundAt);
+
+  useEffect(() => {
+    if (isAdopted) return;
+    if (newStatusLocked && status === "NOWY") {
+      setValue("status", "SZUKA_DOMU", { shouldValidate: true });
+    }
+  }, [isAdopted, newStatusLocked, status, setValue]);
   const [loadedCageId, setLoadedCageId] = useState<number | null>(null);
   const [selectedZone, setSelectedZone] = useState<string | null>(null);
 
@@ -148,18 +161,12 @@ const EditAnimalPage = () => {
           breed: data.breed,
           energyLevel: data.energyLevel as AnimalFormData["energyLevel"],
           traits: data.traits,
-          dateOfBirth: data.dateOfBirth
-            ? new Date(data.dateOfBirth).toISOString().split("T")[0]
-            : "",
+          dateOfBirth: toDateInputValue(data.dateOfBirth),
           description: data.description,
           status: data.status as AnimalFormData["status"],
           healthStatus: data.healthStatus as AnimalFormData["healthStatus"],
-          nextVisitDate: data.nextVisitDate
-            ? new Date(data.nextVisitDate).toISOString().split("T")[0]
-            : "",
-          foundAt: data.foundAt
-            ? new Date(data.foundAt).toISOString().split("T")[0]
-            : "",
+          nextVisitDate: toDateInputValue(data.nextVisitDate),
+          foundAt: toDateInputValue(data.foundAt),
           foundLocation: data.foundLocation,
           cageId: data.cageId ?? 0,
           isSterilized: data.isSterilized,
@@ -177,9 +184,11 @@ const EditAnimalPage = () => {
         setLoadedCageId(data.cageId ?? null);
         setSelectedZone(data.cage?.zone ?? null);
         setPrimaryImageIndex(0);
+        setIsAdopted(data.status === "ADOPTOWANY");
       } catch (err) {
-        console.error("Błąd podczas pobierania:", err);
-        toast.error("Nie udało się pobrać danych zwierzęcia.");
+        toast.error(
+          getApiErrorMessage(err, "Nie udało się pobrać danych zwierzęcia."),
+        );
         navigate("/pracownik/zwierzeta");
       }
     };
@@ -196,6 +205,8 @@ const EditAnimalPage = () => {
   }, [pendingFiles]);
 
   const onSubmit = async (data: AnimalFormData) => {
+    if (isAdopted) return;
+
     try {
       const uploadedUrls: string[] = [];
 
@@ -281,6 +292,8 @@ const EditAnimalPage = () => {
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (isAdopted) return;
+
     const files = e.target.files;
     if (!files) return;
 
@@ -304,11 +317,13 @@ const EditAnimalPage = () => {
   };
 
   const handleSetPrimaryImage = (index: number) => {
-    if (index >= previewImages.length) return;
+    if (isAdopted || index >= previewImages.length) return;
     setPrimaryImageIndex(index);
   };
 
   const handleRemoveImage = (index: number) => {
+    if (isAdopted) return;
+
     if (index < existingImages.length) {
       const fileUrl = existingImages[index];
 
@@ -334,13 +349,28 @@ const EditAnimalPage = () => {
     });
   };
 
+  if (isAdopted && id) {
+    return (
+      <Navigate to={`/pracownik/zwierzeta/${id}/podglad`} replace />
+    );
+  }
+
   return (
     <DashboardPage
-      title="Edytuj dane"
-      description="Wprowadź zmiany w profilu zwierzęcia poniżej. Pamiętaj, aby zapisać po zakończeniu edycji."
+      title={isAdopted ? "Dane zwierzęcia" : "Edytuj dane"}
+      description={
+        isAdopted
+          ? "To zwierzę jest adoptowane, więc jego danych nie można zmieniać."
+          : "Wprowadź zmiany w profilu zwierzęcia poniżej. Pamiętaj, aby zapisać po zakończeniu edycji."
+      }
       showNavbar={false}
     >
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+          <fieldset
+            disabled={isAdopted}
+            inert={isAdopted || undefined}
+            className="m-0 min-w-0 space-y-6 border-0 p-0"
+          >
           <div className="space-y-6">
             <Label htmlFor="name">Zdjęcia (maksymalnie 5)</Label>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
@@ -415,6 +445,7 @@ const EditAnimalPage = () => {
                   {...register("name")}
                   placeholder="Podaj imię..."
                   className={errors.name && "bg-red-600/20"}
+                  aria-invalid={Boolean(errors.name)}
                 />
                 {errors.name && (
                   <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -435,6 +466,8 @@ const EditAnimalPage = () => {
                       placeholder="Wybierz gatunek"
                       value={field.value}
                       onValueChange={field.onChange}
+                      className={errors.type ? "bg-red-600/20" : undefined}
+                      aria-invalid={Boolean(errors.type)}
                     />
                   )}
                 />
@@ -455,6 +488,7 @@ const EditAnimalPage = () => {
                   {...register("dateOfBirth")}
                   placeholder="Podaj datę urodzenia..."
                   className={errors.dateOfBirth && "bg-red-600/20"}
+                  aria-invalid={Boolean(errors.dateOfBirth)}
                 />
                 {errors.dateOfBirth && (
                   <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -475,6 +509,8 @@ const EditAnimalPage = () => {
                       placeholder="Wybierz płeć"
                       value={field.value}
                       onValueChange={field.onChange}
+                      className={errors.gender ? "bg-red-600/20" : undefined}
+                      aria-invalid={Boolean(errors.gender)}
                     />
                   )}
                 />
@@ -485,26 +521,16 @@ const EditAnimalPage = () => {
                 )}
               </div>
 
-              {/* STATUS */}
               <div className="space-y-2">
-                <Label required>Status</Label>
-                <Controller
-                  name="status"
-                  control={control}
-                  render={({ field }) => (
-                    <SingleValueSelector
-                      items={[...animalStatusValues]}
-                      placeholder="Wybierz status"
-                      value={field.value}
-                      onValueChange={field.onChange}
-                    />
-                  )}
-                />
-                {errors.status && (
-                  <p className="text-xs font-medium text-red-600 lg:text-sm">
-                    {errors.status.message}
-                  </p>
-                )}
+                <Label>Status</Label>
+                <span
+                  className={`${styleAnimalStatus(status)} inline-flex rounded-2xl px-4 py-2 text-sm font-medium`}
+                >
+                  {formatAnimalStatus[status] ?? status}
+                </span>
+                <p className="text-xs font-medium text-muted-foreground lg:text-sm">
+                  Statusu nie zmienia się ręcznie. Ustawia go wniosek adopcyjny.
+                </p>
               </div>
 
               {/* ROZMIAR */}
@@ -519,6 +545,8 @@ const EditAnimalPage = () => {
                       placeholder="Wybierz rozmiar"
                       value={field.value}
                       onValueChange={field.onChange}
+                      className={errors.size ? "bg-red-600/20" : undefined}
+                      aria-invalid={Boolean(errors.size)}
                     />
                   )}
                 />
@@ -537,6 +565,7 @@ const EditAnimalPage = () => {
                   {...register("breed")}
                   placeholder="np. Mieszaniec, Dachowiec..."
                   className={errors.breed && "bg-red-600/20"}
+                  aria-invalid={Boolean(errors.breed)}
                 />
                 {errors.breed && (
                   <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -557,6 +586,8 @@ const EditAnimalPage = () => {
                       placeholder="Wybierz poziom energii"
                       value={field.value}
                       onValueChange={field.onChange}
+                      className={errors.energyLevel ? "bg-red-600/20" : undefined}
+                      aria-invalid={Boolean(errors.energyLevel)}
                     />
                   )}
                 />
@@ -575,6 +606,7 @@ const EditAnimalPage = () => {
                   {...register("traits")}
                   placeholder="np. łagodny, lękliwy..."
                   className={errors.traits && "bg-red-600/20"}
+                  aria-invalid={Boolean(errors.traits)}
                 />
                 {errors.traits && (
                   <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -595,6 +627,8 @@ const EditAnimalPage = () => {
                       placeholder="Wybierz stan zdrowia"
                       value={field.value}
                       onValueChange={field.onChange}
+                      className={errors.healthStatus ? "bg-red-600/20" : undefined}
+                      aria-invalid={Boolean(errors.healthStatus)}
                     />
                   )}
                 />
@@ -644,6 +678,8 @@ const EditAnimalPage = () => {
                         );
                         field.onChange(cage?.id ?? 0);
                       }}
+                      className={errors.cageId ? "bg-red-600/20" : undefined}
+                      aria-invalid={Boolean(errors.cageId)}
                     />
                   )}
                 />
@@ -746,6 +782,7 @@ const EditAnimalPage = () => {
                   {...register("foundLocation")}
                   placeholder="Podaj miejscowość..."
                   className={errors.foundLocation && "bg-red-600/20"}
+                  aria-invalid={Boolean(errors.foundLocation)}
                 />
                 {errors.foundLocation && (
                   <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -764,6 +801,7 @@ const EditAnimalPage = () => {
                   {...register("foundAt")}
                   placeholder="Napisz datę znalezienia..."
                   className={errors.foundAt && "bg-red-600/20"}
+                  aria-invalid={Boolean(errors.foundAt)}
                 />
                 {errors.foundAt && (
                   <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -780,6 +818,7 @@ const EditAnimalPage = () => {
                   type="date"
                   min={getMinNextVisitDate()}
                   className={errors.nextVisitDate && "bg-red-600/20"}
+                  aria-invalid={Boolean(errors.nextVisitDate)}
                   {...register("nextVisitDate")}
                 />
                 {errors.nextVisitDate && (
@@ -796,7 +835,8 @@ const EditAnimalPage = () => {
               <Textarea
                 id="description"
                 {...register("description")}
-                className="h-50 resize-none lg:h-full"
+                className={`h-50 resize-none lg:h-full ${errors.description ? "bg-red-600/20" : ""}`}
+                aria-invalid={Boolean(errors.description)}
                 placeholder="Napisz coś więcej o zwierzęciu..."
               />
               {errors.description && (
@@ -806,15 +846,18 @@ const EditAnimalPage = () => {
               )}
             </div>
           </div>
+          </fieldset>
 
-          <Button
-            type="submit"
-            variant={"success"}
-            disabled={isSubmitting}
-            className="w-full lg:w-auto"
-          >
-            {isSubmitting ? "Zapisywanie..." : "Zaktualizuj dane zwierzęcia"}
-          </Button>
+          {!isAdopted && (
+            <Button
+              type="submit"
+              variant={"success"}
+              disabled={isSubmitting}
+              className="mt-4 w-full lg:w-auto"
+            >
+              {isSubmitting ? "Zapisywanie..." : "Zaktualizuj dane zwierzęcia"}
+            </Button>
+          )}
         </form>
     </DashboardPage>
   );

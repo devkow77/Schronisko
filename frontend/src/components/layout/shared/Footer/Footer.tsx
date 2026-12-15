@@ -139,6 +139,7 @@ const Footer = () => {
           </div>
           <form
             onSubmit={handleSubmit(onSubmit)}
+            noValidate
             className="flex w-full max-w-xl flex-col gap-3 sm:w-auto"
           >
             <div className="flex gap-4">
@@ -147,6 +148,7 @@ const Footer = () => {
                 placeholder="Email"
                 {...register("email")}
                 className={errors.email && "bg-red-600/20"}
+                aria-invalid={Boolean(errors.email)}
               />
               <Button
                 type="submit"

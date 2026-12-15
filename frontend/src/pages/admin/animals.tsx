@@ -13,6 +13,7 @@ import {
 } from "@/components/ui";
 import { toast } from "sonner";
 import { useState } from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import {
   useQuery,
   useMutation,
@@ -21,6 +22,7 @@ import {
 } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
 import axios from "axios";
+import { getApiErrorMessage } from "@/lib/api-error";
 import {
   formatAnimalStatus,
   formatAnimalHealthStatus,
@@ -31,6 +33,8 @@ import {
   styleAnimalNeed,
   styleEmptyField,
   calculateAge,
+  isVisitOverdue,
+  isVisitWithinWeek,
 } from "@/lib/utils";
 import {
   MultiValueSelector,
@@ -68,12 +72,27 @@ type AnimalsFilters = {
   ageRange: [number, number];
 };
 
+type SortDirection = "asc" | "desc";
+type AnimalSortColumn = "needs" | "visit" | "age";
+type ColumnSort = {
+  column: AnimalSortColumn;
+  direction: SortDirection;
+} | null;
+
+const SORT_FIELDS: Record<AnimalSortColumn, string> = {
+  needs: "needsCount",
+  visit: "nextVisitDate",
+  age: "age",
+};
+
 const getAnimalsPage = async ({
   page,
   filters,
+  columnSort,
 }: {
   page: number;
   filters: AnimalsFilters;
+  columnSort: ColumnSort;
 }) => {
   const params = new URLSearchParams({
     page: String(page),
@@ -105,6 +124,12 @@ const getAnimalsPage = async ({
     params.set("ageMin", String(filters.ageRange[0]));
     params.set("ageMax", String(filters.ageRange[1]));
   }
+  if (columnSort) {
+    params.set(
+      "sort",
+      `${SORT_FIELDS[columnSort.column]}:${columnSort.direction}`,
+    );
+  }
 
   const res = await axios.get<PaginatedResponse<AnimalListItem>>(
     `/api/animals?${params.toString()}`,
@@ -117,6 +142,38 @@ const formatNeedsCount = (count: number) => {
   if (count === 1) return "1 rzecz";
   return `${count} rzeczy`;
 };
+
+const SortHeader = ({
+  label,
+  column,
+  sort,
+  onToggle,
+  className,
+}: {
+  label: string;
+  column: AnimalSortColumn;
+  sort: ColumnSort;
+  onToggle: (column: AnimalSortColumn) => void;
+  className?: string;
+}) => (
+  <TableHead className={className}>
+    <button
+      type="button"
+      onClick={() => onToggle(column)}
+      className="inline-flex items-center gap-1"
+      aria-label={`Sortuj po: ${label}`}
+    >
+      {label}
+      {sort?.column === column && sort.direction === "asc" ? (
+        <ArrowUp className="size-4" />
+      ) : sort?.column === column && sort.direction === "desc" ? (
+        <ArrowDown className="size-4" />
+      ) : (
+        <ArrowUpDown className="size-4 opacity-50" />
+      )}
+    </button>
+  </TableHead>
+);
 
 const AdminAnimalsPage = () => {
   const navigate = useNavigate();
@@ -133,6 +190,7 @@ const AdminAnimalsPage = () => {
   const [selectedSize, setSelectedSize] = useState<string[]>([]);
   const [selectedTraits, setSelectedTraits] = useState<string[]>([]);
   const [ageRange, setAgeRange] = useState<[number, number]>([0, 25]);
+  const [columnSort, setColumnSort] = useState<ColumnSort>(null);
 
   const filters: AnimalsFilters = {
     search: searchQuery,
@@ -151,8 +209,8 @@ const AdminAnimalsPage = () => {
     error,
     isFetching,
   } = useQuery({
-    queryKey: [...adminAnimalsQueryKey, page, filters],
-    queryFn: () => getAnimalsPage({ page, filters }),
+    queryKey: [...adminAnimalsQueryKey, page, filters, columnSort],
+    queryFn: () => getAnimalsPage({ page, filters, columnSort }),
     placeholderData: keepPreviousData,
   });
 
@@ -171,8 +229,7 @@ const AdminAnimalsPage = () => {
       toast.success("Pomyślnie usunięto zwierzę!");
     },
     onError: (err) => {
-      console.error(err);
-      toast.error("Nie udało się usunąć zwierzęcia.");
+      toast.error(getApiErrorMessage(err, "Nie udało się usunąć zwierzęcia."));
     },
   });
 
@@ -185,6 +242,16 @@ const AdminAnimalsPage = () => {
     setSelectedTraits([]);
     setAgeRange([0, 25]);
     setSearchQuery("");
+    setColumnSort(null);
+    setPage(1);
+  };
+
+  const toggleColumnSort = (column: AnimalSortColumn) => {
+    setColumnSort((current) => {
+      if (current?.column !== column) return { column, direction: "asc" };
+      if (current.direction === "asc") return { column, direction: "desc" };
+      return null;
+    });
     setPage(1);
   };
 
@@ -307,25 +374,43 @@ const AdminAnimalsPage = () => {
                 <TableHead className="hidden lg:table-cell">
                   Stan zdrowia
                 </TableHead>
-                <TableHead className="hidden md:table-cell">
-                  Zapotrzebowanie
-                </TableHead>
-                <TableHead className="hidden lg:table-cell">
-                  Data następnej wizyty
-                </TableHead>
-                <TableHead className="hidden sm:table-cell">Wiek</TableHead>
+                <SortHeader
+                  label="Zapotrzebowanie"
+                  column="needs"
+                  sort={columnSort}
+                  onToggle={toggleColumnSort}
+                  className="hidden md:table-cell"
+                />
+                <SortHeader
+                  label="Data następnej wizyty"
+                  column="visit"
+                  sort={columnSort}
+                  onToggle={toggleColumnSort}
+                  className="hidden lg:table-cell"
+                />
+                <SortHeader
+                  label="Wiek"
+                  column="age"
+                  sort={columnSort}
+                  onToggle={toggleColumnSort}
+                  className="hidden sm:table-cell"
+                />
                 <TableHead className="w-0 text-right">Opcje</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {animals.length ? (
-                animals.map((animal) => (
+                animals.map((animal) => {
+                  const detailsPath =
+                    animal.status === "ADOPTOWANY"
+                      ? `/pracownik/zwierzeta/${animal.id}/podglad`
+                      : `/pracownik/zwierzeta/${animal.id}/edycja`;
+
+                  return (
                   <TableRow
                     key={animal.id}
                     className="w-full cursor-pointer"
-                    onClick={() =>
-                      navigate(`/pracownik/zwierzeta/${animal.id}/edycja`)
-                    }
+                    onClick={() => navigate(detailsPath)}
                   >
                     <TableCell className="align-middle font-medium">
                       <div className="flex items-center gap-x-4">
@@ -363,7 +448,13 @@ const AdminAnimalsPage = () => {
                       {formatNeedsCount(animal.needsCount)}
                     </TableCell>
                     <TableCell
-                      className={`${styleEmptyField(animal.nextVisitDate)} hidden lg:table-cell`}
+                      className={`${
+                        isVisitWithinWeek(animal.nextVisitDate)
+                          ? "font-bold text-red-800"
+                          : isVisitOverdue(animal.nextVisitDate)
+                            ? "font-bold text-gray-500"
+                            : styleEmptyField(animal.nextVisitDate)
+                      } hidden lg:table-cell`}
                     >
                       {animal.nextVisitDate
                         ? `${new Date(animal.nextVisitDate).toLocaleDateString()} r.`
@@ -378,17 +469,25 @@ const AdminAnimalsPage = () => {
                       onClick={(e) => e.stopPropagation()}
                     >
                       <TableRowActions
-                        editTo={`/pracownik/zwierzeta/${animal.id}/edycja`}
+                        editTo={detailsPath}
+                        editLabel={
+                          animal.status === "ADOPTOWANY"
+                            ? "Zobacz dane"
+                            : "Edytuj dane"
+                        }
                         deleteSlot={
-                          <DeleteAnimalDialog
-                            animalId={animal.id}
-                            onConfirm={handleDeleteAnimal}
-                          />
+                          animal.status === "ADOPTOWANY" ? undefined : (
+                            <DeleteAnimalDialog
+                              animalId={animal.id}
+                              onConfirm={handleDeleteAnimal}
+                            />
+                          )
                         }
                       />
                     </TableCell>
                   </TableRow>
-                ))
+                  );
+                })
               ) : (
                 <TableRow>
                   <TableCell

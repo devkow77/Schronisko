@@ -15,12 +15,14 @@ import {
   type AnimalFormData,
   getMinNextVisitDate,
   getMaxPastOrTodayDate,
+  isNewStatusWindowOver,
 } from "@/schemas/animal.schema";
+import { formatAnimalStatus, styleAnimalStatus, toDateInputValue } from "@/lib/utils";
+import { getApiErrorMessage } from "@/lib/api-error";
 import {
   animalTypeValues,
   animalGenderValues,
   animalSizeValues,
-  animalStatusValues,
   animalHealthStatusValues,
   animalEnergyLevelOptions,
 } from "@/constants/animal.constants";
@@ -58,12 +60,12 @@ const AddAnimalPage = () => {
       breed: "",
       energyLevel: "SREDNI",
       traits: "",
-      dateOfBirth: new Date().toISOString().split("T")[0],
+      dateOfBirth: toDateInputValue(new Date()),
       description: "",
       status: "NOWY",
       healthStatus: "ZDROWY",
       nextVisitDate: "",
-      foundAt: new Date().toISOString().split("T")[0],
+      foundAt: toDateInputValue(new Date()),
       foundLocation: "",
       cageId: 0,
       isSterilized: false,
@@ -89,6 +91,15 @@ const AddAnimalPage = () => {
 
   const existingImages = watch("imageUrl") || [];
   const selectedCageId = watch("cageId");
+  const foundAt = watch("foundAt");
+  const status = watch("status");
+  const newStatusLocked = isNewStatusWindowOver(foundAt);
+
+  useEffect(() => {
+    setValue("status", newStatusLocked ? "SZUKA_DOMU" : "NOWY", {
+      shouldValidate: true,
+    });
+  }, [newStatusLocked, setValue]);
   const [selectedZone, setSelectedZone] = useState<string | null>(null);
 
   const { data: cages = [] } = useQuery({
@@ -207,8 +218,7 @@ const AddAnimalPage = () => {
 
       navigate("/pracownik/zwierzeta");
     } catch (err) {
-      console.error(err);
-      toast.error("Wystąpił błąd podczas zapisywania.");
+      toast.error(getApiErrorMessage(err, "Wystąpił błąd podczas zapisywania."));
     }
   };
 
@@ -349,6 +359,7 @@ const AddAnimalPage = () => {
                 {...register("name")}
                 placeholder="Podaj imię..."
                 className={errors.name && "bg-red-600/20"}
+                aria-invalid={Boolean(errors.name)}
               />
               {errors.name && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -369,6 +380,8 @@ const AddAnimalPage = () => {
                     placeholder="Wybierz gatunek"
                     value={field.value}
                     onValueChange={field.onChange}
+                    className={errors.type ? "bg-red-600/20" : undefined}
+                    aria-invalid={Boolean(errors.type)}
                   />
                 )}
               />
@@ -391,6 +404,7 @@ const AddAnimalPage = () => {
                 {...register("dateOfBirth")}
                 placeholder="Podaj datę urodzenia..."
                 className={errors.dateOfBirth && "bg-red-600/20"}
+                aria-invalid={Boolean(errors.dateOfBirth)}
               />
               {errors.dateOfBirth && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -411,6 +425,8 @@ const AddAnimalPage = () => {
                     placeholder="Wybierz płeć"
                     value={field.value}
                     onValueChange={field.onChange}
+                    className={errors.gender ? "bg-red-600/20" : undefined}
+                    aria-invalid={Boolean(errors.gender)}
                   />
                 )}
               />
@@ -421,26 +437,16 @@ const AddAnimalPage = () => {
               )}
             </div>
 
-            {/* STATUS */}
             <div className="space-y-2">
-              <Label required>Status</Label>
-              <Controller
-                name="status"
-                control={control}
-                render={({ field }) => (
-                  <SingleValueSelector
-                    items={[...animalStatusValues]}
-                    placeholder="Wybierz status"
-                    value={field.value}
-                    onValueChange={field.onChange}
-                  />
-                )}
-              />
-              {errors.status && (
-                <p className="text-xs font-medium text-red-600 lg:text-sm">
-                  {errors.status.message}
-                </p>
-              )}
+              <Label>Status</Label>
+              <span
+                className={`${styleAnimalStatus(status)} inline-flex rounded-2xl px-4 py-2 text-sm font-medium`}
+              >
+                {formatAnimalStatus[status] ?? status}
+              </span>
+              <p className="text-xs font-medium text-muted-foreground lg:text-sm">
+                Status nadawany jest automatycznie i zmienia się wraz z wnioskiem adopcyjnym.
+              </p>
             </div>
 
             {/* ROZMIAR */}
@@ -455,6 +461,8 @@ const AddAnimalPage = () => {
                     placeholder="Wybierz rozmiar"
                     value={field.value}
                     onValueChange={field.onChange}
+                    className={errors.size ? "bg-red-600/20" : undefined}
+                    aria-invalid={Boolean(errors.size)}
                   />
                 )}
               />
@@ -475,6 +483,7 @@ const AddAnimalPage = () => {
                 {...register("breed")}
                 placeholder="np. Mieszaniec, Dachowiec..."
                 className={errors.breed && "bg-red-600/20"}
+                aria-invalid={Boolean(errors.breed)}
               />
               {errors.breed && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -495,6 +504,8 @@ const AddAnimalPage = () => {
                     placeholder="Wybierz poziom energii"
                     value={field.value}
                     onValueChange={field.onChange}
+                    className={errors.energyLevel ? "bg-red-600/20" : undefined}
+                    aria-invalid={Boolean(errors.energyLevel)}
                   />
                 )}
               />
@@ -515,6 +526,7 @@ const AddAnimalPage = () => {
                 {...register("traits")}
                 placeholder="np. łagodny, lękliwy..."
                 className={errors.traits && "bg-red-600/20"}
+                aria-invalid={Boolean(errors.traits)}
               />
               {errors.traits && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -535,6 +547,8 @@ const AddAnimalPage = () => {
                     placeholder="Wybierz stan zdrowia"
                     value={field.value}
                     onValueChange={field.onChange}
+                    className={errors.healthStatus ? "bg-red-600/20" : undefined}
+                    aria-invalid={Boolean(errors.healthStatus)}
                   />
                 )}
               />
@@ -582,6 +596,8 @@ const AddAnimalPage = () => {
                       );
                       field.onChange(cage?.id ?? 0);
                     }}
+                    className={errors.cageId ? "bg-red-600/20" : undefined}
+                    aria-invalid={Boolean(errors.cageId)}
                   />
                 )}
               />
@@ -686,6 +702,7 @@ const AddAnimalPage = () => {
                 {...register("foundLocation")}
                 placeholder="Podaj miejscowość..."
                 className={errors.foundLocation && "bg-red-600/20"}
+                aria-invalid={Boolean(errors.foundLocation)}
               />
               {errors.foundLocation && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -706,6 +723,7 @@ const AddAnimalPage = () => {
                 {...register("foundAt")}
                 placeholder="Napisz datę znalezienia..."
                 className={errors.foundAt && "bg-red-600/20"}
+                aria-invalid={Boolean(errors.foundAt)}
               />
               {errors.foundAt && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -722,6 +740,7 @@ const AddAnimalPage = () => {
                 type="date"
                 min={getMinNextVisitDate()}
                 className={errors.nextVisitDate && "bg-red-600/20"}
+                aria-invalid={Boolean(errors.nextVisitDate)}
                 {...register("nextVisitDate")}
               />
               {errors.nextVisitDate && (
@@ -740,7 +759,8 @@ const AddAnimalPage = () => {
             <Textarea
               id="description"
               {...register("description")}
-              className="h-50 resize-none lg:h-full"
+              className={`h-50 resize-none lg:h-full ${errors.description ? "bg-red-600/20" : ""}`}
+              aria-invalid={Boolean(errors.description)}
               placeholder="Napisz coś więcej o zwierzęciu..."
             />
             {errors.description && (

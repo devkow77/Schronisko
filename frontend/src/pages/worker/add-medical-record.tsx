@@ -12,7 +12,8 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { toast } from "sonner";
-import { formatAnimalType } from "@/lib/utils";
+import { formatAnimalType, toDateInputValue } from "@/lib/utils";
+import { getApiErrorMessage } from "@/lib/api-error";
 import type { AnimalOption, LabelValueType, VetOption } from "@/types";
 import { SingleValueSelector, DashboardPage } from "@/components/shared";
 import {
@@ -42,7 +43,7 @@ const AddMedicalRecordPage = () => {
       animalId: 0,
       type: "WIZYTA",
       description: "",
-      date: new Date().toISOString().split("T")[0],
+      date: toDateInputValue(new Date()),
       cost: undefined as unknown as number,
       status: "DO_REALIZACJI",
     },
@@ -58,8 +59,10 @@ const AddMedicalRecordPage = () => {
 
         setVets(vetsRes.data);
         setAnimals(animalsRes.data);
-      } catch {
-        toast.error("Nie udało się pobrać listy klinik i zwierząt.");
+      } catch (err) {
+        toast.error(
+          getApiErrorMessage(err, "Nie udało się pobrać listy klinik i zwierząt."),
+        );
       } finally {
         setIsLoadingOptions(false);
       }
@@ -97,8 +100,10 @@ const AddMedicalRecordPage = () => {
 
       toast.success("Raport medyczny został dodany.");
       navigate("/pracownik/raporty-medyczne");
-    } catch {
-      toast.error("Nie udało się dodać raportu medycznego.");
+    } catch (err) {
+      toast.error(
+        getApiErrorMessage(err, "Nie udało się dodać raportu medycznego."),
+      );
     }
   };
 
@@ -128,6 +133,7 @@ const AddMedicalRecordPage = () => {
                       field.onChange(value ? Number(value) : 0)
                     }
                     className={errors.vetId ? "bg-red-600/20" : undefined}
+                    aria-invalid={Boolean(errors.vetId)}
                   />
                 )}
               />
@@ -156,6 +162,7 @@ const AddMedicalRecordPage = () => {
                       field.onChange(value ? Number(value) : 0)
                     }
                     className={errors.animalId ? "bg-red-600/20" : undefined}
+                    aria-invalid={Boolean(errors.animalId)}
                   />
                 )}
               />
@@ -178,6 +185,7 @@ const AddMedicalRecordPage = () => {
                     value={field.value}
                     onValueChange={(value) => field.onChange(value ?? "WIZYTA")}
                     className={errors.type ? "bg-red-600/20" : undefined}
+                    aria-invalid={Boolean(errors.type)}
                   />
                 )}
               />
@@ -202,6 +210,7 @@ const AddMedicalRecordPage = () => {
                       field.onChange(value ?? "DO_REALIZACJI")
                     }
                     className={errors.status ? "bg-red-600/20" : undefined}
+                    aria-invalid={Boolean(errors.status)}
                   />
                 )}
               />
@@ -219,6 +228,7 @@ const AddMedicalRecordPage = () => {
                 type="date"
                 {...register("date")}
                 className={errors.date ? "bg-red-600/20" : undefined}
+                aria-invalid={Boolean(errors.date)}
               />
               {errors.date && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -236,6 +246,7 @@ const AddMedicalRecordPage = () => {
                 step="0.01"
                 {...register("cost")}
                 className={errors.cost ? "bg-red-600/20" : undefined}
+                aria-invalid={Boolean(errors.cost)}
               />
               {errors.cost && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -251,6 +262,7 @@ const AddMedicalRecordPage = () => {
                 {...register("description")}
                 placeholder="Napisz coś więcej o raporcie medycznym..."
                 className={`h-40 resize-none ${errors.description ? "bg-red-600/20" : ""}`}
+                aria-invalid={Boolean(errors.description)}
               />
               {errors.description && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">

@@ -184,6 +184,7 @@ const AddUserPage = () => {
               {...register("fullName")}
               placeholder="Podaj imię i nazwisko..."
               className={errors.fullName ? "bg-red-600/20" : ""}
+              aria-invalid={Boolean(errors.fullName)}
             />
             {errors.fullName && (
               <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -199,6 +200,7 @@ const AddUserPage = () => {
               {...register("email")}
               placeholder="Podaj email..."
               className={errors.email ? "bg-red-600/20" : ""}
+              aria-invalid={Boolean(errors.email)}
             />
             {errors.email && (
               <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -215,6 +217,7 @@ const AddUserPage = () => {
               placeholder="Podaj hasło..."
               {...register("password")}
               className={errors.password ? "bg-red-600/20" : ""}
+              aria-invalid={Boolean(errors.password)}
             />
             {errors.password && (
               <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -235,6 +238,8 @@ const AddUserPage = () => {
                   placeholder="Wybierz płeć"
                   value={field.value}
                   onValueChange={field.onChange}
+                  className={errors.gender ? "bg-red-600/20" : undefined}
+                  aria-invalid={Boolean(errors.gender)}
                 />
               )}
             />
@@ -258,6 +263,8 @@ const AddUserPage = () => {
                   placeholder="Wybierz rolę"
                   value={field.value}
                   onValueChange={field.onChange}
+                  className={errors.role ? "bg-red-600/20" : undefined}
+                  aria-invalid={Boolean(errors.role)}
                 />
               )}
             />

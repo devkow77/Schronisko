@@ -81,6 +81,7 @@ const VerifyEmailForm = ({ email }: Props) => {
           maxLength={6}
           placeholder="Wpisz 6-cyfrowy kod z emaila..."
           className={`mt-2 ${errors.code ? "bg-red-600/20" : ""}`}
+          aria-invalid={Boolean(errors.code)}
           {...register("code")}
         />
         {errors.code && (

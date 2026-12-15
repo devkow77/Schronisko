@@ -12,7 +12,8 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { toast } from "sonner";
-import { formatAnimalType } from "@/lib/utils";
+import { formatAnimalType, toDateInputValue } from "@/lib/utils";
+import { getApiErrorMessage } from "@/lib/api-error";
 import type {
   AnimalOption,
   LabelValueType,
@@ -49,7 +50,7 @@ const EditMedicalRecordPage = () => {
       animalId: 0,
       type: "WIZYTA",
       description: "",
-      date: new Date().toISOString().split("T")[0],
+      date: toDateInputValue(new Date()),
       cost: undefined as unknown as number,
       status: "DO_REALIZACJI",
     },
@@ -76,12 +77,17 @@ const EditMedicalRecordPage = () => {
           animalId: data.animalId,
           type: data.type,
           description: data.description,
-          date: new Date(data.date).toISOString().split("T")[0],
+          date: toDateInputValue(data.date),
           cost: data.cost,
           status: data.status,
         });
-      } catch {
-        toast.error("Nie udało się pobrać danych raportu medycznego.");
+      } catch (err) {
+        toast.error(
+          getApiErrorMessage(
+            err,
+            "Nie udało się pobrać danych raportu medycznego.",
+          ),
+        );
         navigate("/pracownik/raporty-medyczne");
       } finally {
         setIsLoading(false);
@@ -120,8 +126,10 @@ const EditMedicalRecordPage = () => {
 
       toast.success("Raport medyczny został zaktualizowany.");
       navigate("/pracownik/raporty-medyczne");
-    } catch {
-      toast.error("Nie udało się zaktualizować raportu medycznego.");
+    } catch (err) {
+      toast.error(
+        getApiErrorMessage(err, "Nie udało się zaktualizować raportu medycznego."),
+      );
     }
   };
 
@@ -149,6 +157,7 @@ const EditMedicalRecordPage = () => {
                       field.onChange(value ? Number(value) : 0)
                     }
                     className={errors.vetId ? "bg-red-600/20" : undefined}
+                    aria-invalid={Boolean(errors.vetId)}
                   />
                 )}
               />
@@ -175,6 +184,7 @@ const EditMedicalRecordPage = () => {
                       field.onChange(value ? Number(value) : 0)
                     }
                     className={errors.animalId ? "bg-red-600/20" : undefined}
+                    aria-invalid={Boolean(errors.animalId)}
                   />
                 )}
               />
@@ -197,6 +207,7 @@ const EditMedicalRecordPage = () => {
                     value={field.value}
                     onValueChange={(value) => field.onChange(value ?? "WIZYTA")}
                     className={errors.type ? "bg-red-600/20" : undefined}
+                    aria-invalid={Boolean(errors.type)}
                   />
                 )}
               />
@@ -221,6 +232,7 @@ const EditMedicalRecordPage = () => {
                       field.onChange(value ?? "DO_REALIZACJI")
                     }
                     className={errors.status ? "bg-red-600/20" : undefined}
+                    aria-invalid={Boolean(errors.status)}
                   />
                 )}
               />
@@ -238,6 +250,7 @@ const EditMedicalRecordPage = () => {
                 type="date"
                 {...register("date")}
                 className={errors.date ? "bg-red-600/20" : undefined}
+                aria-invalid={Boolean(errors.date)}
               />
               {errors.date && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -255,6 +268,7 @@ const EditMedicalRecordPage = () => {
                 step="0.01"
                 {...register("cost")}
                 className={errors.cost ? "bg-red-600/20" : undefined}
+                aria-invalid={Boolean(errors.cost)}
               />
               {errors.cost && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -270,6 +284,7 @@ const EditMedicalRecordPage = () => {
                 {...register("description")}
                 placeholder="Napisz coś więcej o raporcie medycznym..."
                 className={`h-40 resize-none ${errors.description ? "bg-red-600/20" : ""}`}
+                aria-invalid={Boolean(errors.description)}
               />
               {errors.description && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">

@@ -64,6 +64,7 @@ const ResetPasswordForm = ({ token }: Props) => {
       <PasswordInput
         {...register("password")}
         className={errors.password ? "bg-red-600/20" : ""}
+        aria-invalid={Boolean(errors.password)}
         placeholder="Podaj nowe hasło..."
         autoFocus
       />
@@ -77,6 +78,7 @@ const ResetPasswordForm = ({ token }: Props) => {
       <PasswordInput
         {...register("confirmPassword")}
         className={errors.confirmPassword ? "bg-red-600/20" : ""}
+        aria-invalid={Boolean(errors.confirmPassword)}
         placeholder="Powtórz nowe hasło..."
       />
       {errors.confirmPassword && (

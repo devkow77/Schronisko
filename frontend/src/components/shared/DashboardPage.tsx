@@ -9,6 +9,8 @@ type DashboardPageProps = {
   description?: ReactNode;
   /** Element nad tytułem (np. badge statusu). */
   eyebrow?: ReactNode;
+  /** Element w jednej linii z tytułem, po jego prawej stronie. */
+  titleAddon?: ReactNode;
   showNavbar?: boolean;
   children: ReactNode;
 };
@@ -17,6 +19,7 @@ const DashboardPage = ({
   title,
   description,
   eyebrow,
+  titleAddon,
   showNavbar = true,
   children,
 }: DashboardPageProps) => {
@@ -39,9 +42,10 @@ const DashboardPage = ({
             {eyebrow != null && <div>{eyebrow}</div>}
             <h1
               id="dashboard-heading"
-              className="text-3xl font-bold text-green-900 md:text-5xl"
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 text-3xl font-bold text-green-900 md:text-5xl"
             >
-              {title}
+              <span>{title}</span>
+              {titleAddon}
             </h1>
             {description != null && (
               <p className="text-sm leading-6 font-medium md:text-base md:leading-7">

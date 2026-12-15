@@ -58,6 +58,7 @@ const AddVetPage = () => {
                 {...register("name")}
                 placeholder="np. dr Anna Kowalczyk"
                 className={errors.name ? "bg-red-600/20" : ""}
+                aria-invalid={Boolean(errors.name)}
               />
               {errors.name && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -73,6 +74,7 @@ const AddVetPage = () => {
                 {...register("phone")}
                 placeholder="np. 17 123 45 67"
                 className={errors.phone ? "bg-red-600/20" : ""}
+                aria-invalid={Boolean(errors.phone)}
               />
               {errors.phone && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -88,6 +90,7 @@ const AddVetPage = () => {
                 {...register("clinic")}
                 placeholder="np. Przychodnia Weterynaryjna „Azyl” Rzeszów"
                 className={errors.clinic ? "bg-red-600/20" : ""}
+                aria-invalid={Boolean(errors.clinic)}
               />
               {errors.clinic && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">

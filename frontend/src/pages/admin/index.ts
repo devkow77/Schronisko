@@ -1,5 +1,6 @@
 import AdminAnimalsPage from "./animals";
 import EditAnimalPage from "./edit-animal";
+import AnimalPreviewPage from "./animal-preview";
 import AddAnimalPage from "./add-animal";
 import AdminWorkersPage from "./workers";
 import EditUserPage from "./edit-user";
@@ -16,6 +17,7 @@ import WorkWeekPage from "./work-week";
 export {
   AdminAnimalsPage,
   EditAnimalPage,
+  AnimalPreviewPage,
   AddAnimalPage,
   AdminWorkersPage,
   EditUserPage,

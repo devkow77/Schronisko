@@ -16,6 +16,36 @@ import type { CageInfo, DailyCareRecord } from '../types';
 // DOMYSLNY LIMIT REKORDOW NA STRONE
 export const DEFAULT_PAGE_SIZE = 20;
 
+// LICZBA DNI, PO KTORYCH STATUS "NOWY" PRZECHODZI W "SZUKA DOMU"
+export const NEW_STATUS_WINDOW_DAYS = 7;
+
+export const NEW_STATUS_EXPIRED_MESSAGE =
+  'Po 7 dniach od znalezienia nie można ustawić statusu Nowy!';
+
+const WARSAW_TIME_ZONE = 'Europe/Warsaw';
+
+const toWarsawDateKey = (date: Date) =>
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone: WARSAW_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+
+const addDaysToDateKey = (key: string, days: number) => {
+  const [year, month, day] = key.split('-').map(Number);
+  const utc = new Date(Date.UTC(year, month - 1, day));
+  utc.setUTCDate(utc.getUTCDate() + days);
+  return utc.toISOString().slice(0, 10);
+};
+
+// FP. CZY MINĄŁ OKRES, W KTÓRYM ZWIERZĘ MOŻE MIEĆ STATUS "NOWY"
+export const isNewStatusWindowOver = (foundAt: Date) => {
+  const foundKey = toWarsawDateKey(foundAt);
+  const deadline = addDaysToDateKey(foundKey, NEW_STATUS_WINDOW_DAYS);
+  return toWarsawDateKey(new Date()) >= deadline;
+};
+
 // DOPUSZCZALNE POLA DO SORTOWANIA WYNIKOW
 const ANIMAL_SORT_FIELDS = [
   'foundAt',
@@ -23,6 +53,8 @@ const ANIMAL_SORT_FIELDS = [
   'id',
   'dateOfBirth',
   'nextVisitDate',
+  'needsCount',
+  'age',
 ] as const;
 type AnimalSortField = (typeof ANIMAL_SORT_FIELDS)[number];
 
@@ -68,6 +100,14 @@ export const getTodayRange = () => {
   const end = new Date(start);
   end.setDate(end.getDate() + 1);
 
+  return { start, end };
+};
+
+// Zakres od dziś do końca 7. dnia — wizyta za tydzień lub wcześniej.
+export const getUpcomingVisitRange = () => {
+  const { start } = getTodayRange();
+  const end = new Date(start);
+  end.setDate(end.getDate() + 8);
   return { start, end };
 };
 
@@ -161,9 +201,12 @@ export const parseAnimalsQuery = async (req: Request) => {
   }
 
   // -- Ustawianie sortowania, domyslnie malejaco po dacie znalezienia -- //
-  let orderBy: Partial<Record<AnimalSortField, 'asc' | 'desc'>> = {
+  let orderBy:
+    | Prisma.AnimalOrderByWithRelationInput
+    | Prisma.AnimalOrderByWithRelationInput[] = {
     foundAt: 'desc',
   };
+  let needsCountSort: 'asc' | 'desc' | null = null;
 
   // -- Sprawdzanie czy parametr sort jest poprawny -- //
   if (typeof sort === 'string' && sort.length > 0) {
@@ -175,7 +218,20 @@ export const parseAnimalsQuery = async (req: Request) => {
     ) {
       throw new BadRequestError('Nieprawidlowy parametr sort!');
     }
-    orderBy = { [field as AnimalSortField]: direction };
+    const sortField = field as AnimalSortField;
+    if (sortField === 'nextVisitDate') {
+      orderBy = { nextVisitDate: { sort: direction, nulls: 'last' } };
+    } else if (sortField === 'age') {
+      // Mniejszy wiek = późniejsza data urodzenia.
+      orderBy = [
+        { dateOfBirth: direction === 'asc' ? 'desc' : 'asc' },
+        { id: 'asc' },
+      ];
+    } else if (sortField === 'needsCount') {
+      needsCountSort = direction;
+    } else {
+      orderBy = { [sortField]: direction };
+    }
   }
 
   const where: Prisma.AnimalWhereInput = {};
@@ -346,5 +402,60 @@ export const parseAnimalsQuery = async (req: Request) => {
       ? (pageNumber - 1) * take
       : undefined;
 
-  return { take, skip, page: pageNumber, orderBy, where };
+  return { take, skip, page: pageNumber, orderBy, needsCountSort, where };
+};
+
+// Aktywne zapotrzebowania nie da się posortować filtrem w orderBy Prisma,
+// a kolumna pokazuje właśnie tę liczbę. Kolejność liczona jest po id.
+export const findAnimalsOrderedByActiveNeeds = async <
+  S extends Prisma.AnimalSelect,
+>({
+  where,
+  select,
+  direction,
+  skip,
+  take,
+}: {
+  where: Prisma.AnimalWhereInput;
+  select: S;
+  direction: 'asc' | 'desc';
+  skip?: number;
+  take?: number;
+}) => {
+  const ranked = await prisma.animal.findMany({
+    where,
+    select: {
+      id: true,
+      _count: { select: { needs: { where: { isActive: true } } } },
+    },
+  });
+
+  ranked.sort((a, b) => {
+    const diff = a._count.needs - b._count.needs;
+    if (diff !== 0) return direction === 'asc' ? diff : -diff;
+    return a.id - b.id;
+  });
+
+  const start = skip ?? 0;
+  const ids = ranked
+    .slice(start, take !== undefined ? start + take : undefined)
+    .map((row) => row.id);
+
+  if (ids.length === 0) {
+    return { animals: [], total: ranked.length };
+  }
+
+  const animals = await prisma.animal.findMany({
+    where: { id: { in: ids } },
+    select,
+  });
+  const byId = new Map(animals.map((animal) => [animal.id, animal]));
+
+  return {
+    animals: ids.flatMap((id) => {
+      const animal = byId.get(id);
+      return animal ? [animal] : [];
+    }),
+    total: ranked.length,
+  };
 };

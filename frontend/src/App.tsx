@@ -1,4 +1,5 @@
-import { createBrowserRouter, Outlet } from "react-router";
+import { useEffect } from "react";
+import { createBrowserRouter, Outlet, useLocation } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { Navbar, Footer, NavbarOnlyLayout } from "@/components/layout/shared";
 import { AdoptionChatBox } from "@/components/shared";
@@ -19,6 +20,7 @@ import {
   PrivacyPage,
   BlogPage,
   NotFoundPage,
+  RouteErrorPage,
   BlogPostPage,
   NewsletterUnsubscribePage,
   FavouritesAnimalsPage,
@@ -31,6 +33,7 @@ import { AccountPage, PersonalDataFormPage } from "./pages/client";
 import {
   AdminAnimalsPage,
   EditAnimalPage,
+  AnimalPreviewPage,
   AddAnimalPage,
   AdminWorkersPage,
   EditUserPage,
@@ -60,9 +63,20 @@ import {
 
 const queryClient = new QueryClient();
 
+function ScrollToTop() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
+  return null;
+}
+
 function Layout() {
   return (
     <>
+      <ScrollToTop />
       <Navbar />
       <Outlet />
       <Footer />
@@ -72,6 +86,9 @@ function Layout() {
 }
 
 const router = createBrowserRouter([
+  {
+    errorElement: <RouteErrorPage />,
+    children: [
   // SCIEZKI OGÓLNE //
   {
     element: <Layout />,
@@ -284,6 +301,10 @@ const router = createBrowserRouter([
         element: <EditAnimalPage />,
       },
       {
+        path: "/pracownik/zwierzeta/:id/podglad",
+        element: <AnimalPreviewPage />,
+      },
+      {
         path: "/pracownik/zwierzeta/dodaj",
         element: <AddAnimalPage />,
       },
@@ -327,6 +348,8 @@ const router = createBrowserRouter([
         path: "/pracownik/konto",
         element: <AdminAccountPage />,
       },
+    ],
+  },
     ],
   },
 ]);

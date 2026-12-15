@@ -156,6 +156,8 @@ const AddCagePage = () => {
                     onValueChange={(value) =>
                       field.onChange(value?.toUpperCase() ?? "A")
                     }
+                    className={errors.zone ? "bg-red-600/20" : undefined}
+                    aria-invalid={Boolean(errors.zone)}
                   />
                 )}
               />
@@ -175,6 +177,7 @@ const AddCagePage = () => {
                 max={99}
                 {...register("number")}
                 className={errors.number && "bg-red-600/20"}
+                aria-invalid={Boolean(errors.number)}
               />
               {errors.number && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">

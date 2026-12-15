@@ -13,6 +13,7 @@ import TermsPage from "./terms";
 import PrivacyPage from "./privacy";
 import BlogPage from "./blog";
 import NotFoundPage from "./not-found";
+import RouteErrorPage from "./route-error";
 import BlogPostPage from "./blog-post";
 import NewsletterUnsubscribePage from "./newsletter-unsubscribe";
 import FavouritesAnimalsPage from "./favourites-animals";
@@ -36,6 +37,7 @@ export {
   PrivacyPage,
   BlogPage,
   NotFoundPage,
+  RouteErrorPage,
   BlogPostPage,
   NewsletterUnsubscribePage,
   FavouritesAnimalsPage,

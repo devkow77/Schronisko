@@ -18,12 +18,12 @@ import {
   housingTypeOptions,
 } from "@/constants/user.constants";
 import { useAuth } from "@/context/AuthContext";
+import { toDateInputValue } from "@/lib/utils";
+import { getApiErrorMessage } from "@/lib/api-error";
 import type { OwnProfile } from "@/types";
 
-const formatDateInput = (value: string | Date | null | undefined) => {
-  if (!value) return "";
-  return new Date(value).toISOString().split("T")[0];
-};
+const formatDateInput = (value: string | Date | null | undefined) =>
+  toDateInputValue(value);
 
 const PersonalDataFormPage = () => {
   const navigate = useNavigate();
@@ -110,8 +110,10 @@ const PersonalDataFormPage = () => {
           twoFactorEnabled: res.data.twoFactorEnabled,
           createdAt: res.data.createdAt,
         });
-      } catch {
-        toast.error("Nie udało się pobrać danych profilu.");
+      } catch (err) {
+        toast.error(
+          getApiErrorMessage(err, "Nie udało się pobrać danych profilu."),
+        );
         navigate("/konto");
       }
     };
@@ -355,6 +357,8 @@ const PersonalDataFormPage = () => {
                     placeholder="Wybierz płeć"
                     value={field.value}
                     onValueChange={field.onChange}
+                    className={errors.gender ? "bg-red-600/20" : undefined}
+                    aria-invalid={Boolean(errors.gender)}
                   />
                 )}
               />
@@ -454,6 +458,8 @@ const PersonalDataFormPage = () => {
                     placeholder="Wybierz typ mieszkania"
                     value={field.value}
                     onValueChange={field.onChange}
+                    className={errors.housingType ? "bg-red-600/20" : undefined}
+                    aria-invalid={Boolean(errors.housingType)}
                   />
                 )}
               />

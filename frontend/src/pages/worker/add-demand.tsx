@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { toast } from "sonner";
 import { formatAnimalType } from "@/lib/utils";
+import { getApiErrorMessage } from "@/lib/api-error";
 import type { AnimalNeedInput, AnimalOption, LabelValueType } from "@/types";
 import { SingleValueSelector, DashboardPage } from "@/components/shared";
 import { useAuth } from "@/context/AuthContext";
@@ -46,8 +47,10 @@ const AddDemandPage = () => {
           withCredentials: true,
         });
         setAnimals(res.data);
-      } catch {
-        toast.error("Nie udało się pobrać listy zwierząt.");
+      } catch (err) {
+        toast.error(
+          getApiErrorMessage(err, "Nie udało się pobrać listy zwierząt."),
+        );
       } finally {
         setIsLoadingOptions(false);
       }
@@ -73,8 +76,10 @@ const AddDemandPage = () => {
 
       toast.success("Zapotrzebowanie zostało dodane.");
       navigate("/pracownik/zapotrzebowania-zwierzat");
-    } catch {
-      toast.error("Nie udało się dodać zapotrzebowania.");
+    } catch (err) {
+      toast.error(
+        getApiErrorMessage(err, "Nie udało się dodać zapotrzebowania."),
+      );
     }
   };
 
@@ -117,6 +122,7 @@ const AddDemandPage = () => {
                       field.onChange(value ? Number(value) : 0)
                     }
                     className={errors.animalId ? "bg-red-600/20" : undefined}
+                    aria-invalid={Boolean(errors.animalId)}
                   />
                 )}
               />
@@ -139,6 +145,7 @@ const AddDemandPage = () => {
                     value={field.value}
                     onValueChange={(value) => field.onChange(value ?? "INNE")}
                     className={errors.category ? "bg-red-600/20" : undefined}
+                    aria-invalid={Boolean(errors.category)}
                   />
                 )}
               />
@@ -158,6 +165,7 @@ const AddDemandPage = () => {
                 })}
                 placeholder="np. Karma hipoalergiczna"
                 className={errors.name ? "bg-red-600/20" : undefined}
+                aria-invalid={Boolean(errors.name)}
               />
               {errors.name && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">
@@ -184,6 +192,7 @@ const AddDemandPage = () => {
                 maxLength={200}
                 placeholder="Opisz dlaczego potrzebne jest to zapotrzebowanie..."
                 className={`h-40 resize-none ${errors.description ? "bg-red-600/20" : ""}`}
+                aria-invalid={Boolean(errors.description)}
               />
               {errors.description && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">

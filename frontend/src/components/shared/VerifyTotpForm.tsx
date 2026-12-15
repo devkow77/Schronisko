@@ -58,6 +58,7 @@ const VerifyTotpForm = () => {
           placeholder="Wpisz kod TOTP"
           autoFocus
           className={`mt-2 ${errors.code ? "bg-red-600/20" : ""}`}
+          aria-invalid={Boolean(errors.code)}
         />
         {errors.code && (
           <p className="mt-2 text-xs font-medium text-red-600 lg:text-sm">

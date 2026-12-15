@@ -495,6 +495,7 @@ const AnimalPage = () => {
                           maxLength={500}
                           placeholder="Napisz kilka słów o sobie i motywacji do adopcji..."
                           className={`h-28 resize-none ${errors.message ? "bg-red-600/20" : ""}`}
+                          aria-invalid={Boolean(errors.message)}
                           {...register("message")}
                         />
                         {errors.message && (
