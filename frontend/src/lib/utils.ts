@@ -208,6 +208,9 @@ export const styleAdoptionStatus = (status: string) => {
     case "OCZEKUJACY_NA_WIZYTE":
       styles = "bg-green-100 border border-green-300 text-green-800";
       break;
+    case "WSTRZYMANY":
+      styles = "bg-orange-100 border border-orange-300 text-orange-800";
+      break;
     case "ODRZUCONY":
       styles = "bg-red-100 border border-red-300 text-red-800";
       break;
@@ -227,6 +230,7 @@ export const styleAdoptionStatus = (status: string) => {
 export const formatAdoptionStatus: Record<string, string> = {
   OCZEKUJACY: "Oczekujący",
   OCZEKUJACY_NA_WIZYTE: "Oczekujący na wizytę",
+  WSTRZYMANY: "Wstrzymany",
   ODRZUCONY: "Odrzucony",
   ANULOWANY: "Anulowany",
   ZAAKCEPTOWANY: "Adoptowano",

@@ -245,6 +245,7 @@ model DailyZoneAssignment {
 enum AdoptionStatus {
   OCZEKUJACY
   OCZEKUJACY_NA_WIZYTE
+  WSTRZYMANY
   ZAAKCEPTOWANY 
   ODRZUCONY 
   ANULOWANY 

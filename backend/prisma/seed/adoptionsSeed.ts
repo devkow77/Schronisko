@@ -1,5 +1,6 @@
 import prisma from '../../src/prisma';
-import { AdoptionStatus } from '../../src/generated/prisma/enums';
+import { AdoptionStatus, AnimalStatus } from '../../src/generated/prisma/enums';
+import { SUSPENDED_BECAUSE_OTHER_ACCEPTED_NOTE } from '../../src/constants/adoptionStatusNotes';
 
 const adoptionsSeed = async () => {
   console.log('Seedowanie adopcji...');
@@ -18,33 +19,59 @@ const adoptionsSeed = async () => {
 
   const animals = await prisma.animal.findMany({ orderBy: { id: 'asc' } });
 
-  if (users.length < 1 || animals.length < 5 || workers.length < 1) {
-    throw new Error('Brak użytkowników, pracowników lub zwierząt do seedowania adopcji.');
+  const seekingHome = animals.filter(
+    (animal) => animal.status === AnimalStatus.SZUKA_DOMU,
+  );
+  const inAdoption = animals.find(
+    (animal) => animal.status === AnimalStatus.W_TRAKCIE_ADOPCJI,
+  );
+  const adopted = animals.find(
+    (animal) => animal.status === AnimalStatus.ADOPTOWANY,
+  );
+
+  if (
+    users.length < 2 ||
+    workers.length < 1 ||
+    seekingHome.length < 4 ||
+    !inAdoption ||
+    !adopted
+  ) {
+    throw new Error(
+      'Brak użytkowników, pracowników lub zwierząt o wymaganych statusach do seedowania adopcji.',
+    );
   }
 
   const worker = workers[0]!;
   const primaryUser = users[0]!;
-  const secondaryUser = users[1] ?? primaryUser;
+  const secondaryUser = users[1]!;
 
   const adoptions = [
     {
       userId: primaryUser.id,
-      animalId: animals[0]!.id,
+      animalId: seekingHome[0]!.id,
       status: AdoptionStatus.OCZEKUJACY,
       message: 'Mam duży ogród i doświadczenie z psami.',
     },
     {
       userId: secondaryUser.id,
-      animalId: animals[1]!.id,
+      animalId: inAdoption.id,
       status: AdoptionStatus.OCZEKUJACY_NA_WIZYTE,
-      message: 'Szukam spokojnego kota do mieszkania.',
-      employeeNote: 'Spotkanie wstępne pozytywne — czeka na odbiór.',
+      message: 'Szukam spokojnego psa do domu z ogrodem.',
+      employeeNote: 'Warunki wstępne OK — zapraszamy na spotkanie.',
       processedById: worker.id,
       acceptedAt: new Date(),
     },
     {
       userId: primaryUser.id,
-      animalId: animals[2]!.id,
+      animalId: inAdoption.id,
+      status: AdoptionStatus.WSTRZYMANY,
+      message: 'Też chciałbym adoptować to zwierzę.',
+      employeeNote: SUSPENDED_BECAUSE_OTHER_ACCEPTED_NOTE,
+      processedById: worker.id,
+    },
+    {
+      userId: primaryUser.id,
+      animalId: seekingHome[1]!.id,
       status: AdoptionStatus.ODRZUCONY,
       message: 'Chciałbym adoptować królika dla dzieci.',
       employeeNote: 'Brak odpowiednich warunków hodowlanych.',
@@ -52,7 +79,7 @@ const adoptionsSeed = async () => {
     },
     {
       userId: secondaryUser.id,
-      animalId: animals[3]!.id,
+      animalId: seekingHome[2]!.id,
       status: AdoptionStatus.ANULOWANY,
       message: 'Niestety zmieniła mi się sytuacja życiowa.',
       employeeNote: 'Anulowane na prośbę adoptującego.',
@@ -60,15 +87,15 @@ const adoptionsSeed = async () => {
     },
     {
       userId: primaryUser.id,
-      animalId: animals[7]!.id,
+      animalId: adopted.id,
       status: AdoptionStatus.ZAAKCEPTOWANY,
-      message: 'Kot został odebrany — wszystko w porządku.',
+      message: 'Zwierzę zostało odebrane — wszystko w porządku.',
       employeeNote: 'Odbiór potwierdzony, dokumentacja podpisana.',
       processedById: worker.id,
     },
     {
       userId: secondaryUser.id,
-      animalId: animals[4]!.id,
+      animalId: seekingHome[3]!.id,
       status: AdoptionStatus.OCZEKUJACY,
       message: 'Mam doświadczenie z egzotycznymi zwierzętami.',
     },

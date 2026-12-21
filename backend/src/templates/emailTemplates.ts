@@ -471,13 +471,33 @@ const adoptionStatusEmailCopy: Record<
     nextSteps:
       '🐕 Zwierzę ponownie szuka domu — możesz przeglądać inne podopieczne<br />📩 W razie pytań skontaktuj się ze schroniskiem',
   },
-  cancelled_other_accepted: {
-    emoji: 'ℹ️',
-    title: 'Wniosek anulowany — przyjęto inny wniosek',
+  suspended_other_accepted: {
+    emoji: '⏸️',
+    title: 'Wniosek wstrzymany — rozpatrywany jest inny wniosek',
     subject: (animalName) =>
-      `Wniosek anulowany — dla ${animalName} przyjęto inny wniosek`,
+      `Wniosek wstrzymany — dla ${animalName} przyjęto inny wniosek`,
     intro: (userName, animalName) =>
-      `Cześć ${userName}! Twój wniosek o adopcję zwierzęcia ${animalName} został anulowany, ponieważ schronisko wstępnie zaakceptowało inny wniosek o to samo zwierzę.`,
+      `Cześć ${userName}! Twój wniosek o adopcję zwierzęcia ${animalName} został wstrzymany, ponieważ schronisko wstępnie zaakceptowało inny wniosek o to samo zwierzę.`,
+    nextSteps:
+      '⏸️ Wniosek nie został odrzucony i czeka na ostateczną decyzję<br />🏠 Jeśli tamta adopcja nie dojdzie do skutku, wróci do rozpatrzenia<br />💚 Dziękujemy za cierpliwość',
+  },
+  resumed_after_other_failed: {
+    emoji: '🔁',
+    title: 'Wniosek wrócił do rozpatrzenia',
+    subject: (animalName) =>
+      `Wniosek znów oczekuje na decyzję — ${animalName}`,
+    intro: (userName, animalName) =>
+      `Cześć ${userName}! Wcześniejsza adopcja zwierzęcia ${animalName} nie doszła do skutku, więc Twój wstrzymany wniosek wrócił do rozpatrzenia.`,
+    nextSteps:
+      '📋 Schronisko ponownie rozpatrzy Twój wniosek<br />📩 Skontaktujemy się po podjęciu decyzji',
+  },
+  cancelled_other_adopted: {
+    emoji: 'ℹ️',
+    title: 'Wniosek anulowany — zwierzę zostało adoptowane',
+    subject: (animalName) =>
+      `Wniosek anulowany — ${animalName} znalazło dom`,
+    intro: (userName, animalName) =>
+      `Cześć ${userName}! Twój wstrzymany wniosek o adopcję zwierzęcia ${animalName} został anulowany, ponieważ zwierzę zostało adoptowane w ramach innego wniosku.`,
     nextSteps:
       '💚 Dziękujemy za zainteresowanie<br />🐕 Zapraszamy do przeglądania innych zwierząt szukających domu',
   },

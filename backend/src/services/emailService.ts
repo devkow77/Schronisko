@@ -58,7 +58,7 @@ const getFromAddress = () =>
 const getFrontendUrl = () =>
   process.env.FRONTEND_URL ??
   (process.env.NODE_ENV === 'production'
-    ? 'https://schelter.vercel.app'
+    ? 'https://schronisko-projekt.vercel.app'
     : 'http://localhost:5174');
 
 const getLogoAttachment = (): Attachment => ({

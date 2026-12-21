@@ -231,7 +231,19 @@ const Footer = () => {
                 <li>
                   KRS: 0000000000 <br /> NIP: 0000000000
                 </li>
-                <li>schronisko@example.com</li>
+                <li>
+                  Pon.–pt. 9:00–17:00
+                  <br />
+                  Sob. 10:00–14:00
+                  <br />
+                  Nd. nieczynne
+                </li>
+                <li>
+                  <a href="tel:+48111222333">+48 111 222 333</a>
+                </li>
+                <li>
+                  <a href="mailto:schronisko@example.com">schronisko@example.com</a>
+                </li>
               </ul>
             </section>
             <section className="flex flex-col justify-end gap-y-6 sm:col-span-2 lg:items-end">

@@ -241,6 +241,8 @@ const AnimalPage = () => {
   const hasPendingAdoption = existingAdoptionForAnimal?.status === "OCZEKUJACY";
   const hasAcceptedAdoption =
     existingAdoptionForAnimal?.status === "OCZEKUJACY_NA_WIZYTE";
+  const hasSuspendedAdoption =
+    existingAdoptionForAnimal?.status === "WSTRZYMANY";
   const hasRejectedAdoption = existingAdoptionForAnimal?.status === "ODRZUCONY";
   const hasCancelledAdoption =
     existingAdoptionForAnimal?.status === "ANULOWANY";
@@ -262,6 +264,7 @@ const AnimalPage = () => {
     hasCompleteProfile &&
     !hasPendingAdoption &&
     !hasAcceptedAdoption &&
+    !hasSuspendedAdoption &&
     !hasRejectedAdoption &&
     !hasCompletedAdoption;
 
@@ -280,6 +283,8 @@ const AnimalPage = () => {
                     ? ` ${formatShelterVisitCountdown(acceptedShelterVisitDays)}`
                     : ""
                 }`
+              : hasSuspendedAdoption
+                ? "Twój wniosek jest wstrzymany, bo schronisko rozpatruje inny wniosek o to zwierzę. Jeśli tamta adopcja nie dojdzie do skutku, wniosek wróci do rozpatrzenia."
               : hasRejectedAdoption
                 ? "Twój poprzedni wniosek o adopcję tego zwierzęcia został odrzucony. Nie możesz złożyć ponownego wniosku."
                 : hasCancelledAdoption

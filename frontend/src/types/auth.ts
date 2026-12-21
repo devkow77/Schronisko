@@ -7,6 +7,7 @@ export type AuthUser = {
   email: string;
   role: UserRole;
   twoFactorEnabled: boolean;
+  imageUrl?: string | null;
 };
 
 export type LoginResponse = {

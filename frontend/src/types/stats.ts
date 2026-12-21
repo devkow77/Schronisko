@@ -54,6 +54,7 @@ export type ShelterStatsResponse = {
       total: number;
       pending: number;
       accepted: number;
+      suspended: number;
       rejected: number;
       canceled: number;
       completed: number;

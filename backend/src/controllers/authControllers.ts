@@ -360,6 +360,7 @@ export const loginToAccount = async (req: Request, res: Response) => {
       email: existingUser.email,
       role: existingUser.role,
       twoFactorEnabled: existingUser.twoFactorEnabled,
+      imageUrl: existingUser.imageUrl,
     };
 
     res
@@ -404,6 +405,7 @@ export const authInfo = async (req: Request, res: Response) => {
         email: true,
         role: true,
         twoFactorEnabled: true,
+        imageUrl: true,
         isBanned: true,
       },
     });
@@ -635,6 +637,7 @@ export const loginWithTotp = async (req: Request, res: Response) => {
       email: user.email,
       role: user.role,
       twoFactorEnabled: user.twoFactorEnabled,
+      imageUrl: user.imageUrl,
     },
   });
 };

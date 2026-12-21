@@ -55,6 +55,7 @@ describe('Adopcje - Testy integracyjne', () => {
         name: 'Puszek',
         cageId: cageB.id,
         status: 'NOWY',
+        foundAt: new Date().toISOString(),
         description: 'Zwierzę które jeszcze nie szuka domu w schronisku.',
       }),
     );

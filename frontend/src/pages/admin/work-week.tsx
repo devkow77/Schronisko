@@ -11,16 +11,9 @@ import {
   Input,
   Label,
   Skeleton,
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
 } from "@/components/ui";
 import { toast } from "sonner";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -146,166 +139,47 @@ const clampToTodayOrLater = (date: Date) => {
   return value < minDate ? minDate : value;
 };
 
-const ZoneAssignmentsCell = ({ zones }: { zones: ZoneWeekAssignment[] }) => {
-  if (zones.length === 0) return "—";
+const formatZoneList = (zones: ZoneWeekAssignment[]) =>
+  zones.length === 0 ? "Brak przypisania" : zones.map((item) => item.label).join(", ");
 
-  return (
-    <div className="space-y-1">
-      {zones.map((item) => (
-        <div key={`${item.zone}-${item.dates.join("-")}`}>
-          <span className="font-bold">{item.zone}</span>
-          {item.label.length > item.zone.length && (
-            <span>{item.label.slice(item.zone.length)}</span>
-          )}
-        </div>
-      ))}
-    </div>
-  );
-};
-
-const weekHeadClass = "w-[21%] whitespace-normal";
-const weekCellClass = "align-middle whitespace-normal break-words";
-const currentWeekHeadClass = `${weekHeadClass} bg-green-50 text-green-900`;
-const currentWeekCellClass = `${weekCellClass} bg-green-50 font-medium text-green-900`;
-const currentWeekZoneCellClass = `${weekCellClass} bg-green-50`;
-
-const ZoneCoverageCell = ({
-  coverage,
-  highlightGaps = false,
-}: {
-  coverage: ZoneWeekCoverage;
-  highlightGaps?: boolean;
-}) => {
-  const hasWorkers = coverage.workers.length > 0;
-  const hasGaps = coverage.uncoveredDates.length > 0;
-  const gapClassName = highlightGaps
-    ? "font-medium text-red-700"
-    : "font-medium text-foreground";
-
-  if (!hasWorkers) {
-    return <span className={gapClassName}>Nie przypisano nikogo</span>;
-  }
-
-  return (
-    <div className="space-y-1">
-      {coverage.workers.map((worker) => (
-        <div key={worker.id}>{worker.label}</div>
-      ))}
-      {hasGaps && (
-        <div className={gapClassName}>
-          Brak przypisania: {coverage.uncoveredLabel}
-        </div>
-      )}
-    </div>
-  );
-};
-
-const MobileWeekBlock = ({
+const WeekLine = ({
   title,
   label,
-  isCurrent = false,
-  children,
+  value,
+  emphasize = false,
+  alert = false,
 }: {
   title: string;
   label: string;
-  isCurrent?: boolean;
-  children: ReactNode;
+  value: string;
+  emphasize?: boolean;
+  alert?: boolean;
 }) => (
-  <div
-    className={
-      isCurrent
-        ? "space-y-1 rounded-xl bg-green-50 px-3 py-2.5 text-green-900"
-        : "space-y-1 px-1 py-1"
-    }
-  >
-    <div className="text-xs font-semibold tracking-wide text-gray-500 uppercase">
-      {title}
-      <span
-        className={`mt-0.5 block text-[11px] font-normal tracking-normal normal-case ${
-          isCurrent ? "text-green-700" : "text-gray-500"
-        }`}
-      >
-        {label}
-      </span>
+  <div className="flex flex-col gap-1 border-t border-gray-100 pt-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+    <div>
+      <p className={`text-sm font-medium ${emphasize ? "text-green-900" : "text-gray-700"}`}>
+        {title}
+      </p>
+      <p className="text-xs text-gray-500">{label}</p>
     </div>
-    <div className={`text-sm ${isCurrent ? "font-medium" : ""}`}>
-      {children}
-    </div>
+    <p
+      className={`text-sm sm:max-w-[60%] sm:text-right ${
+        alert ? "font-medium text-red-700" : "font-medium"
+      }`}
+    >
+      {value}
+    </p>
   </div>
 );
 
-const WorkerAssignmentsMobile = ({
-  workers,
-  weeks,
-}: {
-  workers: WorkerZoneRow[];
-  weeks: WorkersZoneOverviewResponse["weeks"];
-}) => {
-  if (workers.length === 0) {
-    return (
-      <p className="py-4 text-center text-sm text-gray-500">
-        Brak pracowników do wyświetlenia.
-      </p>
-    );
-  }
-
-  return (
-    <div className="divide-y divide-gray-200 rounded-2xl border border-gray-200">
-      {workers.map((worker) => {
-        const weekSlots = [
-          {
-            key: "next",
-            title: "Przyszły tydzień",
-            label: weeks.next.label,
-            zones: worker.nextWeekZones,
-          },
-          {
-            key: "current",
-            title: "Aktualny tydzień",
-            label: weeks.current.label,
-            isCurrent: true,
-            zones: worker.currentWeekZones,
-          },
-          {
-            key: "previous",
-            title: "Poprzedni tydzień",
-            label: weeks.previous.label,
-            zones: worker.previousWeekZones,
-          },
-          {
-            key: "twoWeeksAgo",
-            title: "2 tygodnie temu",
-            label: weeks.twoWeeksAgo.label,
-            zones: worker.twoWeeksAgoZones,
-          },
-        ];
-
-        return (
-          <article key={worker.id} className="space-y-3 p-4">
-            <div className="flex items-center gap-x-3">
-              <UserAvatar src={worker.imageUrl} alt={worker.fullName} />
-              <p className="font-medium">{worker.fullName}</p>
-            </div>
-            <div className="space-y-2">
-              {weekSlots.map((slot) => (
-                <MobileWeekBlock
-                  key={slot.key}
-                  title={slot.title}
-                  label={slot.label}
-                  isCurrent={slot.isCurrent}
-                >
-                  <ZoneAssignmentsCell zones={slot.zones} />
-                </MobileWeekBlock>
-              ))}
-            </div>
-          </article>
-        );
-      })}
-    </div>
-  );
+const coverageSummary = (coverage: ZoneWeekCoverage) => {
+  if (coverage.workers.length === 0) return "Nie przypisano nikogo";
+  const workers = coverage.workers.map((worker) => worker.label).join(", ");
+  if (coverage.uncoveredDates.length === 0) return workers;
+  return `${workers}. Brak: ${coverage.uncoveredLabel}`;
 };
 
-const ZoneCoverageMobile = ({
+const ZoneBoard = ({
   zones,
   weeks,
 }: {
@@ -321,60 +195,140 @@ const ZoneCoverageMobile = ({
   }
 
   return (
-    <div className="divide-y divide-gray-200 rounded-2xl border border-gray-200">
+    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       {zones.map((zoneRow) => {
-        const weekSlots = [
-          {
-            key: "next",
-            title: "Przyszły tydzień",
-            label: weeks.next.label,
-            coverage: zoneRow.nextWeek,
-          },
-          {
-            key: "current",
-            title: "Aktualny tydzień",
-            label: weeks.current.label,
-            isCurrent: true,
-            coverage: zoneRow.currentWeek,
-            highlightGaps: true,
-          },
-          {
-            key: "previous",
-            title: "Poprzedni tydzień",
-            label: weeks.previous.label,
-            coverage: zoneRow.previousWeek,
-          },
-          {
-            key: "twoWeeksAgo",
-            title: "2 tygodnie temu",
-            label: weeks.twoWeeksAgo.label,
-            coverage: zoneRow.twoWeeksAgo,
-          },
-        ];
+        const current = zoneRow.currentWeek;
+        const needsCare =
+          current.workers.length === 0 || current.uncoveredDates.length > 0;
 
         return (
-          <article key={zoneRow.zone} className="space-y-3 p-4">
-            <p className="text-lg font-bold text-green-900">
-              Strefa {zoneRow.zone}
-            </p>
-            <div className="space-y-2">
-              {weekSlots.map((slot) => (
-                <MobileWeekBlock
-                  key={slot.key}
-                  title={slot.title}
-                  label={slot.label}
-                  isCurrent={slot.isCurrent}
-                >
-                  <ZoneCoverageCell
-                    coverage={slot.coverage}
-                    highlightGaps={slot.highlightGaps}
-                  />
-                </MobileWeekBlock>
-              ))}
+          <article
+            key={zoneRow.zone}
+            className={`space-y-4 rounded-2xl border p-4 shadow-sm ${
+              needsCare
+                ? "border-red-200 bg-red-50"
+                : "border-green-300 bg-green-50"
+            }`}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-medium text-gray-500">
+                  {weeks.current.label}
+                </p>
+                <h3 className="text-2xl font-bold text-green-900">
+                  Strefa {zoneRow.zone}
+                </h3>
+              </div>
+              <span
+                className={`rounded-2xl px-3 py-1 text-xs font-medium ${
+                  needsCare
+                    ? "border border-red-300 bg-white text-red-800"
+                    : "border border-green-300 bg-white text-green-800"
+                }`}
+              >
+                {needsCare ? "Wymaga opieki" : "Obsłużona"}
+              </span>
+            </div>
+
+            <div className="space-y-1">
+              {current.workers.length > 0 ? (
+                current.workers.map((worker) => (
+                  <p key={worker.id} className="text-sm font-medium">
+                    {worker.label}
+                  </p>
+                ))
+              ) : (
+                <p className="text-sm font-medium text-red-700">
+                  Nie przypisano nikogo
+                </p>
+              )}
+              {current.uncoveredDates.length > 0 && (
+                <p className="text-sm font-medium text-red-700">
+                  Brak opieki: {current.uncoveredLabel}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-3">
+              <WeekLine
+                title="Przyszły tydzień"
+                label={weeks.next.label}
+                value={coverageSummary(zoneRow.nextWeek)}
+              />
+              <WeekLine
+                title="Poprzedni tydzień"
+                label={weeks.previous.label}
+                value={coverageSummary(zoneRow.previousWeek)}
+              />
+              <WeekLine
+                title="2 tygodnie temu"
+                label={weeks.twoWeeksAgo.label}
+                value={coverageSummary(zoneRow.twoWeeksAgo)}
+              />
             </div>
           </article>
         );
       })}
+    </div>
+  );
+};
+
+const WorkerBoard = ({
+  workers,
+  weeks,
+}: {
+  workers: WorkerZoneRow[];
+  weeks: WorkersZoneOverviewResponse["weeks"];
+}) => {
+  if (workers.length === 0) {
+    return (
+      <p className="py-4 text-center text-sm text-gray-500">
+        Brak pracowników do wyświetlenia.
+      </p>
+    );
+  }
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      {workers.map((worker) => (
+        <article
+          key={worker.id}
+          className="space-y-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm"
+        >
+          <div className="flex items-center gap-x-3">
+            <UserAvatar src={worker.imageUrl} alt={worker.fullName} />
+            <div>
+              <p className="font-medium">{worker.fullName}</p>
+              <p className="text-xs text-gray-500">{weeks.current.label}</p>
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-green-50 px-4 py-3">
+            <p className="text-xs font-medium text-green-800">Aktualny tydzień</p>
+            <p className="mt-1 text-sm font-medium text-green-900">
+              {formatZoneList(worker.currentWeekZones)}
+            </p>
+          </div>
+
+          <div className="space-y-3">
+            <WeekLine
+              title="Przyszły tydzień"
+              label={weeks.next.label}
+              value={formatZoneList(worker.nextWeekZones)}
+            />
+            <WeekLine
+              title="Poprzedni tydzień"
+              label={weeks.previous.label}
+              value={formatZoneList(worker.previousWeekZones)}
+            />
+            <WeekLine
+              title="2 tygodnie temu"
+              label={weeks.twoWeeksAgo.label}
+              value={formatZoneList(worker.twoWeeksAgoZones)}
+            />
+          </div>
+        </article>
+      ))}
     </div>
   );
 };
@@ -569,12 +523,10 @@ const WorkWeekPage = () => {
             </p>
           </div>
 
-          <form
-            onSubmit={handleSubmit(onSubmit)}
-            className="grid max-w-4xl gap-4 sm:grid-cols-2 xl:grid-cols-4"
-          >
-            <div className="space-y-2">
-              <Label>Pracownicy</Label>
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <div className="space-y-2">
+                <Label required>Pracownicy</Label>
               <Controller
                 name="workerIds"
                 control={control}
@@ -595,7 +547,7 @@ const WorkWeekPage = () => {
             </div>
 
             <div className="space-y-2">
-              <Label>Strefa</Label>
+              <Label required>Strefa</Label>
               <Controller
                 name="zone"
                 control={control}
@@ -620,7 +572,9 @@ const WorkWeekPage = () => {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="dateFrom">Od</Label>
+              <Label htmlFor="dateFrom" required>
+                Od
+              </Label>
               <Input
                 id="dateFrom"
                 type="date"
@@ -638,7 +592,9 @@ const WorkWeekPage = () => {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="dateTo">Do</Label>
+              <Label htmlFor="dateTo" required>
+                Do
+              </Label>
               <Input
                 id="dateTo"
                 type="date"
@@ -655,139 +611,27 @@ const WorkWeekPage = () => {
               )}
             </div>
 
-            <div className="flex items-end self-end pb-0.5">
-              <Button
-                type="submit"
-                variant="success"
-                disabled={assignMutation.isPending}
-              >
-                {assignMutation.isPending
-                  ? "Zapisywanie..."
-                  : "Przypisz strefę"}
-              </Button>
             </div>
+
+            <Button
+              type="submit"
+              variant="success"
+              disabled={assignMutation.isPending}
+              className="w-full sm:w-auto"
+            >
+              {assignMutation.isPending ? "Zapisywanie..." : "Przypisz strefę"}
+            </Button>
           </form>
-        </section>
-
-        <section id="overview" className="space-y-6">
-          <div className="space-y-2">
-            <h2 className="text-2xl font-bold text-green-900 md:text-3xl">
-              Przypisania pracowników
-            </h2>
-            <p className="text-sm leading-6 font-medium md:text-base md:leading-7">
-              Podsumowanie stref w bieżącym, przyszłym oraz dwóch poprzednich
-              tygodniach.
-            </p>
-          </div>
-
-          {isOverviewLoading && <LoadingOverview />}
-          {isOverviewError && (
-            <p className="text-sm font-medium text-red-600">
-              Nie udało się pobrać przypisań stref.
-            </p>
-          )}
-
-          {!isOverviewLoading && !isOverviewError && overview && (
-            <div className={isOverviewFetching ? "opacity-60" : undefined}>
-              <div className="lg:hidden">
-                <WorkerAssignmentsMobile
-                  workers={overview.workers}
-                  weeks={overview.weeks}
-                />
-                <p className="text-muted-foreground mt-3 text-center text-sm">
-                  Aktualny tydzień: {overview.weeks.current.label}
-                </p>
-              </div>
-
-              <div className="hidden lg:block">
-                <Table className="table-fixed">
-                  <TableCaption>
-                    Aktualny tydzień: {overview.weeks.current.label}
-                  </TableCaption>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Pracownik</TableHead>
-                      <TableHead className={weekHeadClass}>
-                        Przyszły tydzień
-                        <span className="mt-1 block text-xs font-normal text-gray-500">
-                          {overview.weeks.next.label}
-                        </span>
-                      </TableHead>
-                      <TableHead className={currentWeekHeadClass}>
-                        Aktualny tydzień
-                        <span className="mt-1 block text-xs font-normal text-green-700">
-                          {overview.weeks.current.label}
-                        </span>
-                      </TableHead>
-                      <TableHead className={weekHeadClass}>
-                        Poprzedni tydzień
-                        <span className="mt-1 block text-xs font-normal text-gray-500">
-                          {overview.weeks.previous.label}
-                        </span>
-                      </TableHead>
-                      <TableHead className={weekHeadClass}>
-                        2 tygodnie temu
-                        <span className="mt-1 block text-xs font-normal text-gray-500">
-                          {overview.weeks.twoWeeksAgo.label}
-                        </span>
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {overview.workers.length > 0 ? (
-                      overview.workers.map((worker) => (
-                        <TableRow key={worker.id}>
-                          <TableCell className="align-middle font-medium whitespace-normal">
-                            <div className="flex items-center gap-x-4">
-                              <UserAvatar
-                                src={worker.imageUrl}
-                                alt={worker.fullName}
-                              />
-                              {worker.fullName}
-                            </div>
-                          </TableCell>
-                          <TableCell className={weekCellClass}>
-                            <ZoneAssignmentsCell zones={worker.nextWeekZones} />
-                          </TableCell>
-                          <TableCell className={currentWeekCellClass}>
-                            <ZoneAssignmentsCell
-                              zones={worker.currentWeekZones}
-                            />
-                          </TableCell>
-                          <TableCell className={weekCellClass}>
-                            <ZoneAssignmentsCell
-                              zones={worker.previousWeekZones}
-                            />
-                          </TableCell>
-                          <TableCell className={weekCellClass}>
-                            <ZoneAssignmentsCell
-                              zones={worker.twoWeeksAgoZones}
-                            />
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    ) : (
-                      <TableRow>
-                        <TableCell colSpan={5} className="text-center">
-                          Brak pracowników do wyświetlenia.
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-            </div>
-          )}
         </section>
 
         <section id="zones-overview" className="space-y-6">
           <div className="space-y-2">
             <h2 className="text-2xl font-bold text-green-900 md:text-3xl">
-              Pokrycie stref
+              Aktualny tydzień
             </h2>
             <p className="text-sm leading-6 font-medium md:text-base md:leading-7">
-              Dla każdej strefy widać przypisanych pracowników oraz dni bez
-              opieki w bieżącym, przyszłym i dwóch poprzednich tygodniach.
+              Każda strefa pokazuje, kto sprawuje opiekę w tym tygodniu. Czerwona
+              karta oznacza brak przypisania albo dni bez opiekuna.
             </p>
           </div>
 
@@ -800,86 +644,32 @@ const WorkWeekPage = () => {
 
           {!isOverviewLoading && !isOverviewError && overview && (
             <div className={isOverviewFetching ? "opacity-60" : undefined}>
-              <div className="lg:hidden">
-                <ZoneCoverageMobile
-                  zones={overview.zones ?? []}
-                  weeks={overview.weeks}
-                />
-                <p className="text-muted-foreground mt-3 text-center text-sm">
-                  W aktualnym tygodniu dni bez opiekuna są oznaczone na
-                  czerwono.
-                </p>
-              </div>
+              <ZoneBoard zones={overview.zones ?? []} weeks={overview.weeks} />
+            </div>
+          )}
+        </section>
 
-              <div className="hidden lg:block">
-                <Table className="table-fixed">
-                  <TableCaption>
-                    W aktualnym tygodniu dni bez opiekuna są oznaczone na
-                    czerwono.
-                  </TableCaption>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-[16%]">Strefa</TableHead>
-                      <TableHead className={weekHeadClass}>
-                        Przyszły tydzień
-                        <span className="mt-1 block text-xs font-normal text-gray-500">
-                          {overview.weeks.next.label}
-                        </span>
-                      </TableHead>
-                      <TableHead className={currentWeekHeadClass}>
-                        Aktualny tydzień
-                        <span className="mt-1 block text-xs font-normal text-green-700">
-                          {overview.weeks.current.label}
-                        </span>
-                      </TableHead>
-                      <TableHead className={weekHeadClass}>
-                        Poprzedni tydzień
-                        <span className="mt-1 block text-xs font-normal text-gray-500">
-                          {overview.weeks.previous.label}
-                        </span>
-                      </TableHead>
-                      <TableHead className={weekHeadClass}>
-                        2 tygodnie temu
-                        <span className="mt-1 block text-xs font-normal text-gray-500">
-                          {overview.weeks.twoWeeksAgo.label}
-                        </span>
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {(overview.zones ?? []).length > 0 ? (
-                      overview.zones.map((zoneRow) => (
-                        <TableRow key={zoneRow.zone}>
-                          <TableCell className="font-bold whitespace-normal text-green-900">
-                            {zoneRow.zone}
-                          </TableCell>
-                          <TableCell className={weekCellClass}>
-                            <ZoneCoverageCell coverage={zoneRow.nextWeek} />
-                          </TableCell>
-                          <TableCell className={currentWeekZoneCellClass}>
-                            <ZoneCoverageCell
-                              coverage={zoneRow.currentWeek}
-                              highlightGaps
-                            />
-                          </TableCell>
-                          <TableCell className={weekCellClass}>
-                            <ZoneCoverageCell coverage={zoneRow.previousWeek} />
-                          </TableCell>
-                          <TableCell className={weekCellClass}>
-                            <ZoneCoverageCell coverage={zoneRow.twoWeeksAgo} />
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    ) : (
-                      <TableRow>
-                        <TableCell colSpan={5} className="text-center">
-                          Brak stref do wyświetlenia.
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
+        <section id="overview" className="space-y-6">
+          <div className="space-y-2">
+            <h2 className="text-2xl font-bold text-green-900 md:text-3xl">
+              Przypisania pracowników
+            </h2>
+            <p className="text-sm leading-6 font-medium md:text-base md:leading-7">
+              Przy każdym pracowniku widać strefy z aktualnego tygodnia oraz
+              podsumowanie tygodnia przyszłego i dwóch poprzednich.
+            </p>
+          </div>
+
+          {isOverviewLoading && <LoadingOverview />}
+          {isOverviewError && (
+            <p className="text-sm font-medium text-red-600">
+              Nie udało się pobrać przypisań stref.
+            </p>
+          )}
+
+          {!isOverviewLoading && !isOverviewError && overview && (
+            <div className={isOverviewFetching ? "opacity-60" : undefined}>
+              <WorkerBoard workers={overview.workers} weeks={overview.weeks} />
             </div>
           )}
         </section>

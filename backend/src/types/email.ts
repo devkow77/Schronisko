@@ -5,5 +5,7 @@ export type AdoptionStatusEmailKind =
   | 'cancelled'
   | 'completed'
   | 'cancelled_after_meeting'
-  | 'cancelled_other_accepted'
+  | 'suspended_other_accepted'
+  | 'resumed_after_other_failed'
+  | 'cancelled_other_adopted'
   | 'expired_no_visit';

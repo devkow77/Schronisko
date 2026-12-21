@@ -140,15 +140,15 @@ const getConfirmDialogCopy = (
       case "ZAAKCEPTOWANY":
         return {
           title: "Czy na pewno chcesz sfinalizować adopcję?",
-          description:
-            "Po potwierdzeniu status zmieni się na Adoptowano, a zwierzę zostanie oznaczone jako adoptowane.",
+        description:
+          "Po potwierdzeniu status zmieni się na Adoptowano, a zwierzę zostanie oznaczone jako adoptowane. Wstrzymane wnioski o to zwierzę zostaną anulowane.",
           confirmLabel: "Tak, finalizuj",
         };
       case "ANULOWANY":
         return {
           title: "Czy na pewno chcesz anulować po spotkaniu?",
           description:
-            "Po potwierdzeniu wniosek zostanie anulowany, a zwierzę wróci do statusu „szuka domu”.",
+            "Po potwierdzeniu wniosek zostanie anulowany, a zwierzę wróci do statusu „szuka domu”. Wstrzymane wnioski innych osób wrócą do rozpatrzenia.",
           confirmLabel: "Tak, anuluj",
         };
       default:
@@ -165,7 +165,7 @@ const getConfirmDialogCopy = (
       return {
         title: "Czy na pewno chcesz zaakceptować wniosek?",
         description:
-          "To jeszcze nie finalna adopcja. Wnioskodawca dostanie e-mail, że wniosek został wstępnie zaakceptowany i oczekujemy na ostateczną wizytę na żywo.",
+          "To jeszcze nie finalna adopcja. Wnioskodawca dostanie zaproszenie na wizytę, a pozostałe oczekujące wnioski o to zwierzę zostaną wstrzymane. Wrócą do rozpatrzenia, jeśli ta adopcja nie dojdzie do skutku.",
         confirmLabel: "Tak, zaakceptuj",
       };
     case "ODRZUCONY":
@@ -319,6 +319,7 @@ const EditAdoptionPage = () => {
   const hasEmployeeNote = Boolean(employeeNote?.trim());
   const isPending = adoption?.status === "OCZEKUJACY";
   const isAccepted = adoption?.status === "OCZEKUJACY_NA_WIZYTE";
+  const isSuspended = adoption?.status === "WSTRZYMANY";
   const canDecide = isPending || isAccepted;
   const decisionStage = isAccepted ? "post-meeting" : "initial";
   const decisionOptions = isAccepted
@@ -461,10 +462,12 @@ const EditAdoptionPage = () => {
         }
         description={
           isPending
-            ? "Przejrzyj dane wnioskodawcy i zwierzęcia, przygotuj odpowiedź, a następnie podejmij decyzję. Akceptacja oznacza zaproszenie na spotkanie — nie finalną adopcję."
+            ? "Przejrzyj dane wnioskodawcy i zwierzęcia, przygotuj odpowiedź, a następnie podejmij decyzję. Akceptacja oznacza zaproszenie na spotkanie — nie finalną adopcję. Pozostałe wnioski o to zwierzę zostaną wstrzymane."
             : isAccepted
-              ? "Wniosek jest wstępnie zaakceptowany. Po spotkaniu na żywo sfinalizuj adopcję albo anuluj proces."
-              : "Nie możesz edytować danych adopcji, ponieważ jest ona już zakończona."
+              ? "Wniosek jest wstępnie zaakceptowany. Po spotkaniu na żywo sfinalizuj adopcję albo anuluj proces. Anulowanie przywróci wstrzymane wnioski."
+              : isSuspended
+                ? "Wniosek jest wstrzymany, bo dla tego zwierzęcia wstępnie zaakceptowano inny wniosek. Wróci do rozpatrzenia, jeśli tamta adopcja nie dojdzie do skutku."
+                : "Nie możesz edytować danych adopcji, ponieważ jest ona już zakończona."
         }
         showNavbar={false}
       >
@@ -491,7 +494,7 @@ const EditAdoptionPage = () => {
                   {user.fullName}
                 </p>
                 <p className="text-muted-foreground text-sm">
-                  {user.phoneNumber || "Brak telefonu"}
+                  {`${user.phoneNumber ? `Nr telefonu: ${user.phoneNumber}` : "Brak telefonu"}`}
                 </p>
               </div>
             </div>
@@ -630,9 +633,7 @@ const EditAdoptionPage = () => {
                 <div
                   role="radiogroup"
                   aria-label={
-                    isAccepted
-                      ? "Decyzja po spotkaniu"
-                      : "Decyzja o adopcji"
+                    isAccepted ? "Decyzja po spotkaniu" : "Decyzja o adopcji"
                   }
                   className="flex flex-wrap items-center gap-2 lg:gap-4"
                 >
@@ -678,7 +679,9 @@ const EditAdoptionPage = () => {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="employeeNote" required>Odpowiedź pracownika</Label>
+                <Label htmlFor="employeeNote" required>
+                  Odpowiedź pracownika
+                </Label>
                 <Textarea
                   id="employeeNote"
                   {...register("employeeNote")}
@@ -714,9 +717,7 @@ const EditAdoptionPage = () => {
                   disabled={isSubmitDisabled}
                   className="w-full sm:w-auto"
                 >
-                  {isBusy
-                    ? "Zapisywanie..."
-                    : getSubmitLabel(selectedDecision)}
+                  {isBusy ? "Zapisywanie..." : getSubmitLabel(selectedDecision)}
                 </Button>
               </div>
             )}
@@ -735,8 +736,7 @@ const EditAdoptionPage = () => {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {confirmCopy?.title ??
-                "Czy na pewno chcesz zatwierdzić decyzję?"}
+              {confirmCopy?.title ?? "Czy na pewno chcesz zatwierdzić decyzję?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirmCopy?.description ??

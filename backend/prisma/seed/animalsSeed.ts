@@ -22,34 +22,158 @@ const toCageIndex = (index: number) => {
   return { zone, number };
 };
 
-/** Zroznicowane flagi cech dla seeda (na podstawie indeksu) */
-const toBooleanTraits = (index: number) => ({
-  isSterilized: index % 3 !== 2,
-  isVaccinated: index % 4 !== 3,
-  isChildFriendly: index % 2 === 0,
-  isTrained: index % 5 === 0,
-  lovesPlay: index % 3 !== 1,
-  lovesWalks: index % 2 === 1,
-  acceptsDogs: index % 3 === 0,
-  acceptsCats: index % 4 === 0 || index % 4 === 1,
-  lovesAffection: index % 2 === 0,
-  poorlyToleratesShelter: index % 7 === 0,
-});
+type SeedAnimalFacts = {
+  name: string;
+  type: AnimalType;
+  status: AnimalStatus;
+  healthStatus: AnimalHealthStatus;
+  traits: string;
+  description: string;
+};
+
+/** Flagi wynikają z opisu i cech, żeby karta zwierzęcia nie zaprzeczała tekstowi. */
+const inferBooleanTraits = (animal: SeedAnimalFacts) => {
+  const text = `${animal.traits}. ${animal.description}`.toLowerCase();
+
+  const sterilizationPlanned =
+    /kastracja w planie|sterylizacja w planie|kastracja zaplanowana/.test(text);
+  const sterilizationDone =
+    /(kastrac|sterylizac)[^.]{0,120}(wykonan|aktualn|komplet|w normie)/.test(
+      text,
+    ) || /przeszedł[^.]{0,120}kastrac/.test(text);
+
+  const vaccinationStartedOnly = /szczepienia rozpoczęte/.test(text);
+  const vaccinationDone =
+    /zaszczepion/.test(text) ||
+    /szczepien[^.]{0,80}(aktualn|wykonan|komplet|podstawowe)/.test(text) ||
+    /szczepienie przeciw/.test(text) ||
+    /(kastrac|sterylizac|chip)[^.]{0,80}szczepien/.test(text) ||
+    /i szczepienia\b/.test(text);
+
+  const rejectsChildren =
+    /bez małych dzieci|nie dla[^.]{0,50}dzieci|nie oddajemy do domów z małymi dziećmi|nie polecamy domów z małymi dziećmi|nie jako „zabawka”|nie małego dziecka/.test(
+      text,
+    );
+  const likesChildren = /lubi dzieci|z dziećmi|dogaduje się z dziećmi|ludzi, dzieci/.test(
+    text,
+  );
+
+  const rejectsOtherAnimals =
+    /bez innych zwierząt|kontakt z innymi zwierzętami/.test(text);
+  const uneasyWithDogs = /zbyt żywiołowy|szczeka na inne psy|sztywny/.test(text);
+
+  return {
+    isSterilized: sterilizationDone && !sterilizationPlanned,
+    isVaccinated: vaccinationDone && !vaccinationStartedOnly,
+    isChildFriendly: likesChildren && !rejectsChildren,
+    isTrained:
+      /zna komendy|podstawowe komendy|ładnie chodzi na smyczy|chodzi ładnie na smyczy|idzie ładnie na smyczy|ładnie idzie na smyczy|dobrze wychowany/.test(
+        text,
+      ) && !/ciągnie|przyda się podstawowe szkolenie|przyda się socjalizacja|nauka czystości|podgryza|podstawowego szkolenia/.test(text),
+    lovesPlay: /skory do zabawy|zabaw|aport|piłk|bryk|kołowrot/.test(text),
+    lovesWalks:
+      animal.type === AnimalType.PIES && /spacer|aport|węszen/.test(text),
+    acceptsDogs:
+      !rejectsOtherAnimals &&
+      !uneasyWithDogs &&
+      /innym[^.]{0,40}ps|innymi psami|innych psów/.test(text),
+    acceptsCats:
+      !rejectsOtherAnimals &&
+      /innym[^.]{0,40}kot|innymi[^.]{0,40}kot|innych kotów|obecność innych kotów/.test(
+        text,
+      ),
+    lovesAffection: /pieszczoch|przytul|głask|kolan|mrucz|na ręce|na kanapie/.test(
+      text,
+    ),
+    poorlyToleratesShelter:
+      /chowa się za legowiskiem|chowa się pod legowiskiem|obserwuje z dystansu|je przy zamkniętych drzwiach|nudzi się w kojcu|raczej się chowa|nieśmiała i wycofana/.test(
+        text,
+      ),
+  };
+};
 
 const inferBreed = (type: AnimalType, description: string) => {
   const text = description.toLowerCase();
   if (type === AnimalType.PIES) {
-    if (text.includes('owczarek')) return 'Mieszaniec typu owczarek';
-    if (text.includes('labrador')) return 'Labrador (mieszaniec)';
-    if (text.includes('terier')) return 'Mieszaniec typu terier';
+    const hasShepherd = text.includes('owczarek');
+    const hasLabrador = text.includes('labrador');
+    if (hasShepherd && hasLabrador) return 'Mieszaniec labrador × owczarek';
+    if (hasShepherd) return 'Mieszaniec typu owczarek';
+    if (hasLabrador) return 'Labrador (mieszaniec)';
+    if (text.includes('amstaff')) return 'Mieszaniec typu amstaff';
+    if (text.includes('terier') || text.includes('terrier')) {
+      return 'Mieszaniec typu terier';
+    }
     if (text.includes('jamnik')) return 'Jamnik (mieszaniec)';
+    if (text.includes('yorkshire')) return 'Mieszaniec typu yorkshire';
     return 'Mieszaniec';
   }
   if (type === AnimalType.KOT) return 'Dachowiec';
-  if (type === AnimalType.KROLIK) return 'Miniaturowy';
-  if (type === AnimalType.CHOMIK) return 'Syryjski';
-  if (type === AnimalType.ZOLW) return 'Stepowy';
+  if (type === AnimalType.KROLIK) {
+    return text.includes('miniatur') ? 'Miniaturowy' : 'Królik domowy';
+  }
+  if (type === AnimalType.CHOMIK) {
+    return text.includes('syryjsk') ? 'Syryjski' : 'Chomik';
+  }
+  if (type === AnimalType.ZOLW) {
+    return text.includes('stepow') ? 'Stepowy' : 'Lądowy';
+  }
+  if (type === AnimalType.INNE && text.includes('fretka')) return 'Fretka';
   return 'Nieokreślona';
+};
+
+const assertDescriptionMatchesRecord = (animal: SeedAnimalFacts) => {
+  const text = animal.description.toLowerCase();
+  const traits = animal.traits.toLowerCase();
+  const energetic = /energicz|skory do zabawy/.test(traits);
+  const calm = /spokojny|łagodny/.test(traits) && !energetic;
+
+  if (energetic && !/energicz|żywioł|aktyw|ruch|zabaw|bryka|skacz|aport|spacer/.test(text)) {
+    throw new Error(`${animal.name}: cechy mówią o energii, opis tego nie potwierdza.`);
+  }
+  if (calm && !/spokoj|łagodn|kanap|nie szczeka|cich/.test(text)) {
+    throw new Error(`${animal.name}: cechy mówią o spokoju, opis tego nie potwierdza.`);
+  }
+  if (
+    animal.healthStatus === AnimalHealthStatus.ZDROWY &&
+    /w trakcie leczenia|zapalen|zakażen|kulawizn|(?<!bez )infekcj|wymagając\w* zabiegu|pod opieką weterynarza/.test(
+      text,
+    ) &&
+    !/zagojony|nie wymaga leczenia/.test(text)
+  ) {
+    throw new Error(`${animal.name}: status zdrowia to ZDROWY, a opis mówi o chorobie.`);
+  }
+  if (
+    animal.healthStatus !== AnimalHealthStatus.ZDROWY &&
+    !/leczen|zabieg|operac|izolac|infek|zakaż|kulaw|zapalen|rekonwalescenc|diet|weterynar/.test(
+      text,
+    )
+  ) {
+    throw new Error(`${animal.name}: opis nie potwierdza stanu zdrowia ${animal.healthStatus}.`);
+  }
+  if (
+    animal.status === AnimalStatus.NOWY &&
+    !/przed kwalifikacją|niedostępn|nie jest dostęp|obserwac/.test(text)
+  ) {
+    throw new Error(`${animal.name}: status NOWY, a opis nie mówi o obserwacji.`);
+  }
+  if (
+    animal.status === AnimalStatus.SZUKA_DOMU &&
+    /przed kwalifikacją do adopcji|niedostępny do adopcji|nie jest dostępna do adopcji|nie jest dostępny do adopcji/.test(
+      text,
+    )
+  ) {
+    throw new Error(`${animal.name}: szuka domu, a opis mówi, że adopcja jest zamknięta.`);
+  }
+  if (animal.status === AnimalStatus.ADOPTOWANY && !/adoptowan/.test(text)) {
+    throw new Error(`${animal.name}: status ADOPTOWANY, a opis o tym nie mówi.`);
+  }
+  if (
+    animal.status === AnimalStatus.W_TRAKCIE_ADOPCJI &&
+    !/proces|finaliz|adopcj/.test(text)
+  ) {
+    throw new Error(`${animal.name}: adopcja w toku, a opis o tym nie mówi.`);
+  }
 };
 
 const inferEnergyLevel = (traits: string): AnimalEnergyLevel => {
@@ -124,7 +248,7 @@ const animalsSeed = async () => {
       traits: 'skory do zabawy, energiczny',
       dateOfBirth: yearsAgo(1),
       description:
-        'Chomi, nr ewid. 2026/073. Chomik syryjski, ok. roku. Przyniesiony przez przechodnia — zauważony w piwnicy bloku. Aktywny wieczorami (kołowrotek, kopanie, zbieranie zapasów), w dzień głównie śpi. Szuka opiekuna świadomego trybu życia gryzoni nocnych. Zdrowy, bez widocznych problemów skórnych. Klatka/terrarium minimum 80×50 cm.',
+        'Chomi, nr ewid. 2026/073. Chomik syryjski, ok. roku. Przyniesiony przez przechodnia — zauważony w piwnicy bloku. Aktywny wieczorami (kołowrotek, kopanie, zbieranie zapasów), w dzień głównie śpi. Jest w obserwacji przed kwalifikacją do adopcji. Po jej zakończeniu będzie szukał opiekuna świadomego trybu życia gryzoni nocnych. Zdrowy, bez widocznych problemów skórnych. Klatka/terrarium minimum 80×50 cm.',
       foundAt: new Date('2026-01-29'),
       foundLocation: 'ul. Hetmańska, Rzeszów',
       imageUrl: [],
@@ -200,7 +324,7 @@ const animalsSeed = async () => {
       traits: 'energiczny, przyjazny',
       dateOfBirth: yearsAgo(3),
       description:
-        'Reksio, nr ewid. 2025/099. Samiec, ok. 3 lata, mieszaniec o silnej budowie, waga ok. 28 kg. Przywieziony po zgłoszeniu o bezdomnym psie. Energiczny, chętny do kontaktu, ale przebywa w izolacji z powodu zakażenia — wymaga leczenia przed kwalifikacją do adopcji. Po wyleczeniu będzie potrzebował konsekwentnego opiekuna i ruchu. Kontakt z innymi zwierzętami na razie ograniczony.',
+        'Reksio, nr ewid. 2025/099. Samiec, ok. 3 lata, mieszaniec o silnej budowie, waga ok. 28 kg. Przywieziony po zgłoszeniu o bezdomnym psie. Energiczny, chętny do kontaktu, ale przebywa w izolacji z powodu zakażenia. Adopcja jest możliwa z zobowiązaniem do dokończenia leczenia. Potrzebuje konsekwentnego opiekuna, ruchu i spacerów. Kontakt z innymi zwierzętami pozostaje ograniczony do czasu wyleczenia.',
       foundAt: new Date('2026-03-04'),
       foundLocation: 'ul. Wiejska, okolice Rzeszowa',
       nextVisitDate: new Date('2026-06-01'),
@@ -443,7 +567,7 @@ const animalsSeed = async () => {
       traits: 'spokojny, łagodny',
       dateOfBirth: yearsAgo(4),
       description:
-        'Cleo to czteroletnia kotka, która trafiła do nas z objawami infekcji górnych dróg oddechowych. Jest spokojna i łagodna, mimo złego samopoczucia chętnie przyjmuje leki w smakołyku. Przebywa w izolacji do czasu wyleczenia — adopcja będzie możliwa po uzyskaniu negatywnych wyników kontroli. Szukamy domu gotowego ewentualnie dokończyć leczenie pod okiem weterynarza. Charakter ma złoty — to kotka, która po wyzdrowieniu będzie wspaniałą towarzyszką.',
+        'Cleo to czteroletnia kotka, która trafiła do nas z objawami infekcji górnych dróg oddechowych. Jest spokojna i łagodna, mimo złego samopoczucia chętnie przyjmuje leki w smakołyku. Przebywa w izolacji z powodu infekcji. Adopcja jest możliwa z zobowiązaniem do dokończenia leczenia pod okiem weterynarza. Kontakt z innymi zwierzętami pozostaje ograniczony do czasu wyleczenia. Charakter ma złoty — po wyzdrowieniu będzie wspaniałą towarzyszką.',
       foundAt: new Date('2026-06-26'),
       foundLocation: 'Jeżyce, Poznań',
       nextVisitDate: new Date('2026-07-05'),
@@ -837,7 +961,7 @@ const animalsSeed = async () => {
       traits: 'przyjazny, energiczny',
       dateOfBirth: yearsAgo(3),
       description:
-        'Amor, nr ewid. 2026/067. Samiec, ok. 3 lata, mieszaniec dużej rasowości. Przywieziony z interwencji — trzymany na posesji w złych warunkach. Charakter ma dobry: przyjazny wobec ludzi, chętny do kontaktu. Obecnie w izolacji z powodu zakażenia skóry (grzybica) — wymaga leczenia i ponownej kwalifikacji przed adopcją. Po wyleczeniu będzie potrzebował domu z konsekwentnym opiekunem. Kontakt z innymi zwierzętami na razie zakazany.',
+        'Amor, nr ewid. 2026/067. Samiec, ok. 3 lata, mieszaniec dużej rasowości. Przywieziony z interwencji — trzymany na posesji w złych warunkach. Charakter ma dobry: energiczny i przyjazny wobec ludzi, chętny do kontaktu. Obecnie w izolacji z powodu zakażenia skóry (grzybica). Adopcja jest możliwa z zobowiązaniem do dokończenia leczenia. Potrzebuje domu z konsekwentnym opiekunem oraz codziennego ruchu i spacerów. Kontakt z innymi zwierzętami pozostaje zakazany do czasu wyleczenia.',
       foundAt: new Date('2026-05-08'),
       foundLocation: 'okolice Głogowa Małopolskiego, interwencja',
       nextVisitDate: new Date('2026-07-28'),
@@ -944,7 +1068,7 @@ const animalsSeed = async () => {
       traits: 'nieśmiały, spokojny',
       dateOfBirth: yearsAgo(2),
       description:
-        'Maja, nr ewid. 2026/092. Kotka, ok. 2 lata, umaszczenie szare. Schwytana w klatkę żywołowną po zgłoszeniu o kocie przy bloku. Jest jeszcze nieśmiała — w boksu obserwuje z dystansu, je przy zamkniętych drzwiach. Pozwala się już delikatnie głaskać przy karmieniu. Obecnie w trakcie badań (FIV/FeLV) i obserwacji przed kwalifikacją do adopcji. Szukamy cierpliwego domu, w którym nikt nie będzie forsował kontaktu.',
+        'Maja, nr ewid. 2026/092. Kotka, ok. 2 lata, umaszczenie szare. Schwytana w klatkę żywołowną po zgłoszeniu o kocie przy bloku. Jest jeszcze nieśmiała i spokojna — w boksu obserwuje z dystansu, je przy zamkniętych drzwiach. Pozwala się już delikatnie głaskać przy karmieniu. Obecnie w trakcie badań (FIV/FeLV) i obserwacji przed kwalifikacją do adopcji. Szukamy cierpliwego domu, w którym nikt nie będzie forsował kontaktu.',
       foundAt: new Date('2026-06-26'),
       foundLocation: 'os. Baranówka, Rzeszów',
       imageUrl: [],
@@ -1148,12 +1272,14 @@ const animalsSeed = async () => {
         throw new Error(`Brak klatki ${zone}-${number} w seedzie klatek.`);
       }
 
+      assertDescriptionMatchesRecord(animal);
+
       return {
         ...animal,
         cageId,
         breed: inferBreed(animal.type, animal.description),
         energyLevel: inferEnergyLevel(animal.traits),
-        ...toBooleanTraits(index),
+        ...inferBooleanTraits(animal),
       };
     }),
   });

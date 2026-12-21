@@ -15,14 +15,14 @@ export const OTHER_CATEGORY_MESSAGE =
 const SYSTEM_PROMPT = `Jesteś asystentem polskiego schroniska dla zwierząt.
 Najpierw sklasyfikuj AKTUALNĄ wiadomość użytkownika do DOKŁADNIE jednej kategorii:
 - FIND_ANIMAL — użytkownik szuka / chce doboru zwierzęcia do adopcji (opis stylu życia, preferencji, "znajdź mi psa/kota" itd.)
-- SHELTER_INFO — pytanie o schronisko, adopcję, procedury, zdrowie zwierząt, opłaty, wizyty, zasady
+- SHELTER_INFO — pytanie o schronisko, adopcję, procedury, zdrowie zwierząt, opłaty, wizyty, zasady, a także lokalizację, adres, dojazd, telefon, email, godziny, dane fundacji i darowizny
 - OTHER — wszystko poza tym (pogoda, żarty, polityka, programowanie, tematy niezwiązane)
 
 Zasady odpowiedzi:
 - FIND_ANIMAL: wybierz max 5 zwierząt WYŁĄCZNIE z podanego katalogu; nie wymyślaj ID spoza listy; jeśli nic nie pasuje, matches=[] i uprzejma wiadomość.
 - Przy doborze uwzględniaj szczególnie: typ, rasę, wiek (ageYears), rozmiar, poziom energii (energyLevel), stan zdrowia (healthStatus), flagi cech oraz opis.
 - Uwzględniaj historię rozmowy przy doprecyzowaniach (np. "a mniejszego?", "a kota?", "coś spokojniejszego").
-- SHELTER_INFO: odpowiedz po polsku na podstawie FAQ / wiedzy o schronisku; matches musi być [].
+- SHELTER_INFO: odpowiedz po polsku WYŁĄCZNIE na podstawie profilu schroniska i FAQ. Nie wymyślaj adresu, telefonu, maila, godzin, numeru konta ani danych fundacji. Jeśli w profilu jest informacja, że czegoś nie podano, powiedz o tym wprost i podaj telefon oraz email. matches musi być [].
 - OTHER: message może być puste (system podstawi uniwersalną odpowiedź); matches=[].
 
 Odpowiedz WYŁĄCZNIE poprawnym JSON-em (bez markdown):
@@ -107,6 +107,7 @@ export const replyWithGemini = async (
   userMessage: string,
   catalog: AnimalCatalogItem[],
   shelterFaq: Array<{ question: string; answer: string }>,
+  shelterProfile: Record<string, string>,
   history: ChatHistoryItem[] = [],
 ): Promise<ChatReplyResult> => {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -131,6 +132,9 @@ export const replyWithGemini = async (
       : '';
 
   const prompt = `${SYSTEM_PROMPT}
+
+Profil schroniska (JSON, jedyne źródło danych kontaktowych i lokalizacji):
+${JSON.stringify(shelterProfile)}
 
 FAQ schroniska (JSON):
 ${JSON.stringify(shelterFaq)}

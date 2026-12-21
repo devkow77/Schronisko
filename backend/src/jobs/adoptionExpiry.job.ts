@@ -2,6 +2,7 @@ import cron from 'node-cron';
 import prisma from '../prisma';
 import { AdoptionStatus, AnimalStatus } from '../generated/prisma/enums';
 import { triggerAdoptionStatusChangeEmail } from '../services/emailService';
+import { RESUMED_AFTER_OTHER_FAILED_NOTE } from '../constants/adoptionStatusNotes';
 
 /** Liczba dni od akceptacji wniosku na przyjście do schroniska */
 export const ADOPTION_SHELTER_VISIT_DAYS = 7;
@@ -37,6 +38,21 @@ export const expireAcceptedAdoptions = async () => {
   });
 
   for (const adoption of expiredAdoptions) {
+    const suspendedApplicants = await prisma.adoption.findMany({
+      where: {
+        animalId: adoption.animalId,
+        status: AdoptionStatus.WSTRZYMANY,
+      },
+      select: {
+        user: {
+          select: {
+            email: true,
+            fullName: true,
+          },
+        },
+      },
+    });
+
     await prisma.$transaction(async (tx) => {
       await tx.adoption.update({
         where: { id: adoption.id },
@@ -50,6 +66,17 @@ export const expireAcceptedAdoptions = async () => {
         where: { id: adoption.animalId },
         data: { status: AnimalStatus.SZUKA_DOMU },
       });
+
+      await tx.adoption.updateMany({
+        where: {
+          animalId: adoption.animalId,
+          status: AdoptionStatus.WSTRZYMANY,
+        },
+        data: {
+          status: AdoptionStatus.OCZEKUJACY,
+          employeeNote: RESUMED_AFTER_OTHER_FAILED_NOTE,
+        },
+      });
     });
 
     triggerAdoptionStatusChangeEmail({
@@ -59,6 +86,16 @@ export const expireAcceptedAdoptions = async () => {
       kind: 'expired_no_visit',
       employeeNote: EXPIRED_NOTE,
     });
+
+    for (const other of suspendedApplicants) {
+      triggerAdoptionStatusChangeEmail({
+        email: other.user.email,
+        userName: other.user.fullName,
+        animalName: adoption.animal.name,
+        kind: 'resumed_after_other_failed',
+        employeeNote: RESUMED_AFTER_OTHER_FAILED_NOTE,
+      });
+    }
   }
 
   return expiredAdoptions.length;

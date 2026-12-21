@@ -600,6 +600,26 @@ export const updateUniqueUser = async (req: Request, res: Response) => {
   }
 
   try {
+    const existingUser = await prisma.user.findUnique({
+      where: { id: numericId },
+      select: userRoleSelect,
+    });
+
+    if (!existingUser) {
+      return res.status(StatusCodes.NOT_FOUND).json({
+        msg: 'Nie ma użytkownika z takim id!',
+      });
+    }
+
+    if (
+      existingUser.role === Role.ADMINISTRATOR &&
+      parsedBody.data.role !== Role.ADMINISTRATOR
+    ) {
+      return res.status(StatusCodes.FORBIDDEN).json({
+        msg: 'Nie można zmienić roli administratora!',
+      });
+    }
+
     const today = new Date();
     const dateOfBirth = parsedBody.data.dateOfBirth
       ? new Date(parsedBody.data.dateOfBirth)

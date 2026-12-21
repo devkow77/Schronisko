@@ -140,8 +140,12 @@ const AccountPage = () => {
         >
           <div className="relative mx-auto size-30 overflow-hidden rounded-full md:mx-0 md:size-50">
             <img
-              src="/avatars/client-logged-avatar.png"
-              alt="profilowe klienta"
+              src={user?.imageUrl || "/avatars/client-logged-avatar.png"}
+              alt={
+                user?.fullName
+                  ? `Zdjęcie profilowe: ${user.fullName}`
+                  : "Zdjęcie profilowe"
+              }
               width={200}
               height={200}
               className="absolute top-0 left-0 size-full object-cover"
@@ -464,7 +468,9 @@ const AdoptionCard = ({
           )}
           {adoption.employeeNote?.trim() &&
             (adoption.status === "ANULOWANY" ||
-              adoption.status === "ODRZUCONY") && (
+              adoption.status === "ODRZUCONY" ||
+              adoption.status === "WSTRZYMANY" ||
+              adoption.status === "OCZEKUJACY") && (
               <p className="text-xs leading-5 text-slate-700 lg:text-sm lg:leading-6">
                 {adoption.employeeNote.trim()}
               </p>

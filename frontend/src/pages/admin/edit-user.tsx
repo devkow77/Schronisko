@@ -37,7 +37,7 @@ import {
 import { userRoleValues, userGenderValues, housingTypeOptions } from "@/constants/user.constants";
 import { adoptionStatusOptions } from "@/constants/adoption.constants";
 import type { Adoption, UserDetails } from "@/types";
-import { formatAdoptionStatus, styleAdoptionStatus, toDateInputValue } from "@/lib/utils";
+import { formatAdoptionStatus, formatUserRole, styleAdoptionStatus, toDateInputValue } from "@/lib/utils";
 import { getApiErrorMessage } from "@/lib/api-error";
 
 const formatDateInput = (value: string | Date | null | undefined) =>
@@ -96,6 +96,7 @@ const EditUserPage = () => {
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [deletedImage, setDeletedImage] = useState<string | null>(null);
   const [email, setEmail] = useState("");
+  const [savedRole, setSavedRole] = useState<string | null>(null);
 
   const [meta, setMeta] = useState({
     twoFactorEnabled: false,
@@ -145,6 +146,7 @@ const EditUserPage = () => {
         });
 
         setEmail(res.data.email);
+        setSavedRole(res.data.role);
 
         setMeta({
           twoFactorEnabled: res.data.twoFactorEnabled,
@@ -410,20 +412,34 @@ const EditUserPage = () => {
             {/* ROLA */}
             <div className="space-y-2">
               <Label required>Rola</Label>
-              <Controller
-                name="role"
-                control={control}
-                render={({ field }) => (
-                  <SingleValueSelector
-                    items={[...userRoleValues]}
-                    placeholder="Wybierz rolę"
-                    value={field.value}
-                    onValueChange={field.onChange}
-                    className={errors.role ? "bg-red-600/20" : undefined}
-                    aria-invalid={Boolean(errors.role)}
+              {savedRole === "ADMINISTRATOR" ? (
+                <>
+                  <Input
+                    value={formatUserRole.ADMINISTRATOR}
+                    disabled
+                    readOnly
+                    className="disabled:opacity-70"
                   />
-                )}
-              />
+                  <p className="text-xs font-medium text-muted-foreground lg:text-sm">
+                    Roli administratora nie można zmienić.
+                  </p>
+                </>
+              ) : (
+                <Controller
+                  name="role"
+                  control={control}
+                  render={({ field }) => (
+                    <SingleValueSelector
+                      items={[...userRoleValues]}
+                      placeholder="Wybierz rolę"
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      className={errors.role ? "bg-red-600/20" : undefined}
+                      aria-invalid={Boolean(errors.role)}
+                    />
+                  )}
+                />
+              )}
               {errors.role && (
                 <p className="text-xs font-medium text-red-600 lg:text-sm">
                   {errors.role.message}

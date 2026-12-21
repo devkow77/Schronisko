@@ -174,6 +174,7 @@ const PersonalDataFormPage = () => {
         setUser({
           ...user,
           fullName: res.data.fullName,
+          imageUrl: res.data.imageUrl,
         });
       }
 

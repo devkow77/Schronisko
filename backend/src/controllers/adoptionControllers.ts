@@ -14,6 +14,11 @@ import { AdoptionStatus, AnimalStatus, Role } from '../generated/prisma/enums';
 import type { Prisma } from '../generated/prisma/client';
 import { triggerAdoptionApplicationConfirmation, triggerAdoptionStatusChangeEmail } from '../services/emailService';
 import type { AdoptionStatusEmailKind, AuthRequest } from '../types';
+import {
+  CANCELLED_BECAUSE_OTHER_ADOPTED_NOTE,
+  RESUMED_AFTER_OTHER_FAILED_NOTE,
+  SUSPENDED_BECAUSE_OTHER_ACCEPTED_NOTE,
+} from '../constants/adoptionStatusNotes';
 
 const DEFAULT_ADOPTIONS_PAGE_SIZE = 10;
 
@@ -52,12 +57,6 @@ export const createAdoption = async (req: AuthRequest, res: Response) => {
     if (!animal) {
       return res.status(StatusCodes.NOT_FOUND).json({
         msg: 'Zwierzę o podanym ID nie zostało znalezione!',
-      });
-    }
-
-    if (animal.status !== AnimalStatus.SZUKA_DOMU) {
-      return res.status(StatusCodes.BAD_REQUEST).json({
-        msg: 'Dla tego zwierzęcia nie można utworzyć adopcji!',
       });
     }
 
@@ -109,6 +108,7 @@ export const createAdoption = async (req: AuthRequest, res: Response) => {
           in: [
             AdoptionStatus.OCZEKUJACY,
             AdoptionStatus.OCZEKUJACY_NA_WIZYTE,
+            AdoptionStatus.WSTRZYMANY,
             AdoptionStatus.ODRZUCONY,
           ],
         },
@@ -123,8 +123,20 @@ export const createAdoption = async (req: AuthRequest, res: Response) => {
         });
       }
 
+      if (existingAdoption.status === AdoptionStatus.WSTRZYMANY) {
+        return res.status(StatusCodes.CONFLICT).json({
+          msg: 'Twój wniosek o adopcję tego zwierzęcia jest wstrzymany, ponieważ schronisko rozpatruje inny wniosek. Poczekaj na wynik.',
+        });
+      }
+
       return res.status(StatusCodes.CONFLICT).json({
         msg: 'Masz już aktywny wniosek adopcyjny dla tego zwierzęcia!',
+      });
+    }
+
+    if (animal.status !== AnimalStatus.SZUKA_DOMU) {
+      return res.status(StatusCodes.BAD_REQUEST).json({
+        msg: 'Dla tego zwierzęcia nie można utworzyć adopcji!',
       });
     }
 
@@ -405,24 +417,32 @@ export const changeAdoptionStatus = async (req: Request, res: Response) => {
       });
     }
 
-    const otherPendingApplicants =
-      status === AdoptionStatus.OCZEKUJACY_NA_WIZYTE
-        ? await prisma.adoption.findMany({
-            where: {
-              animalId: findAdoption.animalId,
-              status: AdoptionStatus.OCZEKUJACY,
-              id: { not: numericId },
-            },
-            select: {
-              user: {
-                select: {
-                  email: true,
-                  fullName: true,
-                },
+    const affectsOtherApplications =
+      status === AdoptionStatus.OCZEKUJACY_NA_WIZYTE ||
+      status === AdoptionStatus.ZAAKCEPTOWANY ||
+      (status === AdoptionStatus.ANULOWANY &&
+        currentStatus === AdoptionStatus.OCZEKUJACY_NA_WIZYTE);
+
+    const otherApplicants = affectsOtherApplications
+      ? await prisma.adoption.findMany({
+          where: {
+            animalId: findAdoption.animalId,
+            status:
+              status === AdoptionStatus.OCZEKUJACY_NA_WIZYTE
+                ? AdoptionStatus.OCZEKUJACY
+                : AdoptionStatus.WSTRZYMANY,
+            id: { not: numericId },
+          },
+          select: {
+            user: {
+              select: {
+                email: true,
+                fullName: true,
               },
             },
-          })
-        : [];
+          },
+        })
+      : [];
 
     await prisma.$transaction(async (tx) => {
       await tx.adoption.update({
@@ -438,7 +458,7 @@ export const changeAdoptionStatus = async (req: Request, res: Response) => {
       });
 
       // Akceptacja wniosku → zaproszenie na spotkanie,
-      // zwierzę w trakcie adopcji, pozostałe oczekujące wnioski anulowane
+      // zwierzę w trakcie adopcji, pozostałe oczekujące wnioski wstrzymane
       if (status === AdoptionStatus.OCZEKUJACY_NA_WIZYTE) {
         await tx.animal.update({
           where: { id: findAdoption.animalId },
@@ -452,22 +472,33 @@ export const changeAdoptionStatus = async (req: Request, res: Response) => {
             id: { not: numericId },
           },
           data: {
-            status: AdoptionStatus.ANULOWANY,
-            employeeNote:
-              'Wniosek anulowany automatycznie — dla tego zwierzęcia zaakceptowano inny wniosek adopcyjny.',
+            status: AdoptionStatus.WSTRZYMANY,
+            employeeNote: SUSPENDED_BECAUSE_OTHER_ACCEPTED_NOTE,
           },
         });
       }
 
-      // Finalizacja po spotkaniu → zwierzę adoptowane, zwalnia klatkę
+      // Finalizacja po spotkaniu → zwierzę adoptowane, wstrzymane wnioski anulowane
       if (status === AdoptionStatus.ZAAKCEPTOWANY) {
         await tx.animal.update({
           where: { id: findAdoption.animalId },
           data: { status: AnimalStatus.ADOPTOWANY, cageId: null },
         });
+
+        await tx.adoption.updateMany({
+          where: {
+            animalId: findAdoption.animalId,
+            status: AdoptionStatus.WSTRZYMANY,
+          },
+          data: {
+            status: AdoptionStatus.ANULOWANY,
+            employeeNote: CANCELLED_BECAUSE_OTHER_ADOPTED_NOTE,
+          },
+        });
       }
 
-      // Anulacja po akceptacji (np. nieudane spotkanie) → zwierzę znów szuka domu
+      // Anulacja po akceptacji (np. nieudane spotkanie) → zwierzę znów szuka domu,
+      // a wstrzymane wnioski wracają do rozpatrzenia
       if (
         status === AdoptionStatus.ANULOWANY &&
         currentStatus === AdoptionStatus.OCZEKUJACY_NA_WIZYTE
@@ -475,6 +506,17 @@ export const changeAdoptionStatus = async (req: Request, res: Response) => {
         await tx.animal.update({
           where: { id: findAdoption.animalId },
           data: { status: AnimalStatus.SZUKA_DOMU },
+        });
+
+        await tx.adoption.updateMany({
+          where: {
+            animalId: findAdoption.animalId,
+            status: AdoptionStatus.WSTRZYMANY,
+          },
+          data: {
+            status: AdoptionStatus.OCZEKUJACY,
+            employeeNote: RESUMED_AFTER_OTHER_FAILED_NOTE,
+          },
         });
       }
     });
@@ -500,15 +542,35 @@ export const changeAdoptionStatus = async (req: Request, res: Response) => {
       employeeNote,
     });
 
-    for (const other of otherPendingApplicants) {
-      triggerAdoptionStatusChangeEmail({
-        email: other.user.email,
-        userName: other.user.fullName,
-        animalName: findAdoption.animal.name,
-        kind: 'cancelled_other_accepted',
-        employeeNote:
-          'Wniosek anulowany automatycznie — dla tego zwierzęcia zaakceptowano inny wniosek adopcyjny.',
-      });
+    const otherEmail =
+      status === AdoptionStatus.OCZEKUJACY_NA_WIZYTE
+        ? {
+            kind: 'suspended_other_accepted' as const,
+            employeeNote: SUSPENDED_BECAUSE_OTHER_ACCEPTED_NOTE,
+          }
+        : status === AdoptionStatus.ZAAKCEPTOWANY
+          ? {
+              kind: 'cancelled_other_adopted' as const,
+              employeeNote: CANCELLED_BECAUSE_OTHER_ADOPTED_NOTE,
+            }
+          : status === AdoptionStatus.ANULOWANY &&
+              currentStatus === AdoptionStatus.OCZEKUJACY_NA_WIZYTE
+            ? {
+                kind: 'resumed_after_other_failed' as const,
+                employeeNote: RESUMED_AFTER_OTHER_FAILED_NOTE,
+              }
+            : null;
+
+    if (otherEmail) {
+      for (const other of otherApplicants) {
+        triggerAdoptionStatusChangeEmail({
+          email: other.user.email,
+          userName: other.user.fullName,
+          animalName: findAdoption.animal.name,
+          kind: otherEmail.kind,
+          employeeNote: otherEmail.employeeNote,
+        });
+      }
     }
 
     return res.status(StatusCodes.OK).json({

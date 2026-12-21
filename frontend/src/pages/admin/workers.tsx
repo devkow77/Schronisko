@@ -21,6 +21,7 @@ import {
   styleEmptyField,
 } from "@/lib/utils";
 import { toast } from "sonner";
+import { getApiErrorMessage } from "@/lib/api-error";
 import {
   MultiValueSelector,
   UserAvatar,
@@ -143,7 +144,9 @@ const AdminWorkersPage = () => {
     },
     onError: (err) => {
       console.error(err);
-      toast.error("Nie udało się usunąć pracownika.");
+      toast.error(
+        getApiErrorMessage(err, "Nie udało się usunąć pracownika."),
+      );
     },
   });
 
@@ -333,10 +336,12 @@ const AdminWorkersPage = () => {
                       <TableRowActions
                         editTo={`/admin/uzytkownicy/${worker.id}/edycja`}
                         deleteSlot={
-                          <DeleteUserDialog
-                            userId={worker.id}
-                            onConfirm={handleDeleteWorker}
-                          />
+                          worker.role === "ADMINISTRATOR" ? undefined : (
+                            <DeleteUserDialog
+                              userId={worker.id}
+                              onConfirm={handleDeleteWorker}
+                            />
+                          )
                         }
                       />
                     </TableCell>

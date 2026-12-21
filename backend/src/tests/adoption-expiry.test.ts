@@ -24,14 +24,17 @@ describe('Wygasanie zaakceptowanych wniosków adopcyjnych', () => {
   let userAgent: Agent;
   let animalId: number;
   let adoptionId: number;
+  let suspendedAdoptionId: number;
 
   beforeAll(async () => {
     await clearDomainData();
     await usersSeed();
     await fillAdoptionProfile('michal@example.com');
+    await fillAdoptionProfile('katarzyna@example.com');
 
     adminAgent = await loginAs('admin@example.com');
     userAgent = await loginAs('michal@example.com');
+    const otherUserAgent = await loginAs('katarzyna@example.com');
 
     const cage = await prisma.cage.create({ data: { zone: 'A', number: 1 } });
     const animalRes = await adminAgent
@@ -46,6 +49,13 @@ describe('Wygasanie zaakceptowanych wniosków adopcyjnych', () => {
     });
     expect(adoptionRes.status).toBe(StatusCodes.CREATED);
     adoptionId = adoptionRes.body.id;
+
+    const otherRes = await otherUserAgent.post('/api/adoptions').send({
+      animalId,
+      message: 'Też chcę adoptować',
+    });
+    expect(otherRes.status).toBe(StatusCodes.CREATED);
+    suspendedAdoptionId = otherRes.body.id;
 
     const acceptRes = await adminAgent.patch(`/api/adoptions/${adoptionId}`).send({
       status: 'OCZEKUJACY_NA_WIZYTE',
@@ -67,6 +77,12 @@ describe('Wygasanie zaakceptowanych wniosków adopcyjnych', () => {
       select: { status: true },
     });
     expect(adoption?.status).toBe('OCZEKUJACY_NA_WIZYTE');
+
+    const suspended = await prisma.adoption.findUnique({
+      where: { id: suspendedAdoptionId },
+      select: { status: true },
+    });
+    expect(suspended?.status).toBe('WSTRZYMANY');
   });
 
   it('Po upływie 7 dni anuluje wniosek i wraca zwierzę do SZUKA_DOMU', async () => {
@@ -93,5 +109,12 @@ describe('Wygasanie zaakceptowanych wniosków adopcyjnych', () => {
       select: { status: true },
     });
     expect(animal?.status).toBe('SZUKA_DOMU');
+
+    const suspended = await prisma.adoption.findUnique({
+      where: { id: suspendedAdoptionId },
+      select: { status: true, employeeNote: true },
+    });
+    expect(suspended?.status).toBe('OCZEKUJACY');
+    expect(suspended?.employeeNote).toContain('przywrócony');
   });
 });

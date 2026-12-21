@@ -1,0 +1,1 @@
+ALTER TYPE "AdoptionStatus" ADD VALUE 'WSTRZYMANY';

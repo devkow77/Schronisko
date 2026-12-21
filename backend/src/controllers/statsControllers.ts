@@ -298,6 +298,10 @@ export const getShelterStats = async (_req: Request, res: Response) => {
             adoptionsByStatus.find(
               (row) => row.status === AdoptionStatus.ODRZUCONY,
             )?._count._all ?? 0,
+          suspended:
+            adoptionsByStatus.find(
+              (row) => row.status === AdoptionStatus.WSTRZYMANY,
+            )?._count._all ?? 0,
           canceled:
             adoptionsByStatus.find(
               (row) => row.status === AdoptionStatus.ANULOWANY,

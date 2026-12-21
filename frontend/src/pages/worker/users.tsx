@@ -31,7 +31,12 @@ import {
   genderOptions,
   booleanFilterOptions,
 } from "@/constants/user.constants";
-import { formatUserGender, styleEmptyField } from "@/lib/utils";
+import {
+  formatUserGender,
+  formatUserRole,
+  styleEmptyField,
+  styleUserRole,
+} from "@/lib/utils";
 import {
   keepPreviousData,
   useMutation,
@@ -178,7 +183,12 @@ const WorkerUsersPage = () => {
       description="W tym panelu znajdują się wszyscy użytkownicy schroniska."
     >
       {isLoading && (
-        <DashboardTableSkeleton columns={8} showAvatar filters={6} rows={8} />
+        <DashboardTableSkeleton
+          columns={isAdmin ? 8 : 7}
+          showAvatar
+          filters={6}
+          rows={8}
+        />
       )}
       {error && (
         <DashboardErrorState
@@ -260,6 +270,7 @@ const WorkerUsersPage = () => {
             <TableHeader>
               <TableRow>
                 <TableHead>Imię i nazwisko</TableHead>
+                <TableHead className="hidden sm:table-cell">Rola</TableHead>
                 <TableHead className="hidden sm:table-cell">Email</TableHead>
                 <TableHead className="hidden xl:table-cell">Płeć</TableHead>
                 <TableHead className="hidden md:table-cell">
@@ -289,6 +300,13 @@ const WorkerUsersPage = () => {
                     <TableCell className="flex items-center gap-x-4 font-medium">
                       <UserAvatar src={user.imageUrl} alt={user.fullName} />
                       {user.fullName}
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell">
+                      <span
+                        className={`${styleUserRole(user.role)} rounded-2xl px-4 py-2 text-xs`}
+                      >
+                        {formatUserRole[user.role]}
+                      </span>
                     </TableCell>
                     <TableCell className="hidden sm:table-cell">
                       {user.email}
@@ -328,7 +346,7 @@ const WorkerUsersPage = () => {
               ) : (
                 <TableRow>
                   <TableCell
-                    colSpan={isAdmin ? 7 : 6}
+                    colSpan={isAdmin ? 8 : 7}
                     className="py-5 text-center font-medium"
                   >
                     Brak użytkowników o podanych filtrach.
@@ -339,8 +357,8 @@ const WorkerUsersPage = () => {
             <DashboardTableFooter
               columns={
                 isAdmin
-                  ? ["always", "sm", "xl", "md", "lg", "xl", "xl", "always"]
-                  : ["always", "sm", "xl", "md", "lg", "xl", "xl"]
+                  ? ["always", "sm", "sm", "xl", "md", "lg", "xl", "always"]
+                  : ["always", "sm", "sm", "xl", "md", "lg", "xl"]
               }
               page={page}
               totalPages={totalPages}

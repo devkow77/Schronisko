@@ -50,10 +50,6 @@ describe('Adopcja happy-path - Testy integracyjne', () => {
     animalId = animalRes.body.id;
   });
 
-  afterAll(async () => {
-    await prisma.$disconnect();
-  });
-
   it('Użytkownik składa wniosek adopcyjny', async () => {
     const res = await userAgent.post('/api/adoptions').send({
       animalId,
@@ -107,15 +103,13 @@ describe('Adopcja happy-path - Testy integracyjne', () => {
     expect(animal?.status).toBe('W_TRAKCIE_ADOPCJI');
   });
 
-  it('Po akceptacji pozostałe oczekujące wnioski są anulowane', async () => {
+  it('Po akceptacji pozostałe oczekujące wnioski są wstrzymane', async () => {
     const otherAdoption = await prisma.adoption.findUnique({
       where: { id: otherAdoptionId },
     });
 
-    expect(otherAdoption?.status).toBe('ANULOWANY');
-    expect(otherAdoption?.employeeNote).toContain(
-      'zaakceptowano inny wniosek adopcyjny',
-    );
+    expect(otherAdoption?.status).toBe('WSTRZYMANY');
+    expect(otherAdoption?.employeeNote).toContain('Wniosek wstrzymany');
   });
 
   it('Po spotkaniu admin finalizuje adopcję', async () => {
@@ -134,5 +128,85 @@ describe('Adopcja happy-path - Testy integracyjne', () => {
     const animal = await prisma.animal.findUnique({ where: { id: animalId } });
     expect(animal?.status).toBe('ADOPTOWANY');
     expect(animal?.cageId).toBeNull();
+
+    const otherAdoption = await prisma.adoption.findUnique({
+      where: { id: otherAdoptionId },
+    });
+    expect(otherAdoption?.status).toBe('ANULOWANY');
+    expect(otherAdoption?.employeeNote).toContain('zostało adoptowane');
+  });
+});
+
+describe('Przywracanie wstrzymanych wniosków', () => {
+  let adminAgent: Agent;
+  let animalId: number;
+  let acceptedAdoptionId: number;
+  let suspendedAdoptionId: number;
+
+  beforeAll(async () => {
+    await clearDomainData();
+    await usersSeed();
+    await fillAdoptionProfile('michal@example.com');
+    await fillAdoptionProfile('katarzyna@example.com');
+
+    adminAgent = await loginAs('admin@example.com');
+    const firstUser = await loginAs('michal@example.com');
+    const secondUser = await loginAs('katarzyna@example.com');
+
+    const cage = await prisma.cage.create({ data: { zone: 'B', number: 1 } });
+    const animalRes = await adminAgent.post('/api/animals').send(
+      buildAnimalPayload({
+        cageId: cage.id,
+        status: 'SZUKA_DOMU',
+        name: 'WracamDoKolejki',
+      }),
+    );
+    expect(animalRes.status).toBe(StatusCodes.CREATED);
+    animalId = animalRes.body.id;
+
+    const firstRes = await firstUser.post('/api/adoptions').send({
+      animalId,
+      message: 'Pierwszy wniosek.',
+    });
+    const secondRes = await secondUser.post('/api/adoptions').send({
+      animalId,
+      message: 'Drugi wniosek.',
+    });
+    expect(firstRes.status).toBe(StatusCodes.CREATED);
+    expect(secondRes.status).toBe(StatusCodes.CREATED);
+    acceptedAdoptionId = firstRes.body.id;
+    suspendedAdoptionId = secondRes.body.id;
+
+    const acceptRes = await adminAgent
+      .patch(`/api/adoptions/${acceptedAdoptionId}`)
+      .send({
+        status: 'OCZEKUJACY_NA_WIZYTE',
+        employeeNote: 'Zapraszamy na spotkanie.',
+      });
+    expect(acceptRes.status).toBe(StatusCodes.OK);
+  });
+
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  it('Anulowanie po spotkaniu przywraca wstrzymane wnioski', async () => {
+    const res = await adminAgent
+      .patch(`/api/adoptions/${acceptedAdoptionId}`)
+      .send({
+        status: 'ANULOWANY',
+        employeeNote: 'Spotkanie nie doszło do skutku.',
+      });
+
+    expect(res.status).toBe(StatusCodes.OK);
+
+    const suspended = await prisma.adoption.findUnique({
+      where: { id: suspendedAdoptionId },
+    });
+    expect(suspended?.status).toBe('OCZEKUJACY');
+    expect(suspended?.employeeNote).toContain('przywrócony');
+
+    const animal = await prisma.animal.findUnique({ where: { id: animalId } });
+    expect(animal?.status).toBe('SZUKA_DOMU');
   });
 });

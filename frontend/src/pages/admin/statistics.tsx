@@ -22,6 +22,7 @@ import {
   ClipboardList,
   HeartHandshake,
   Home,
+  Hourglass,
   Lock,
   Mail,
   Percent,
@@ -534,6 +535,13 @@ const AdminStatisticsPage = () => {
                     value: shelter.adoptions.totals.accepted,
                     icon: Home,
                     description: "oczekują na spotkanie",
+                  },
+                  {
+                    key: "ad-suspended",
+                    label: "Wstrzymane",
+                    value: shelter.adoptions.totals.suspended,
+                    icon: Hourglass,
+                    description: "czekają na wynik innego wniosku",
                   },
                   {
                     key: "ad-completed",

@@ -240,6 +240,29 @@ describe('Zarządzanie użytkownikami - Testy integracyjne', () => {
       expect(res.body.msg).toBe('Nieprawidłowy format danych!');
     });
 
+    it('Nie pozwala zmienić roli administratora', async () => {
+      const adminUser = await prisma.user.findUnique({
+        where: { email: 'admin@example.com' },
+      });
+
+      expect(adminUser).not.toBeNull();
+
+      const res = await adminAgent.patch(`/api/users/${adminUser!.id}`).send({
+        fullName: adminUser!.fullName,
+        gender: 'KOBIETA',
+        role: 'PRACOWNIK',
+        imageUrl: null,
+      });
+
+      expect(res.status).toBe(StatusCodes.FORBIDDEN);
+      expect(res.body.msg).toBe('Nie można zmienić roli administratora!');
+
+      const unchanged = await prisma.user.findUnique({
+        where: { id: adminUser!.id },
+      });
+      expect(unchanged?.role).toBe('ADMINISTRATOR');
+    });
+
     it('Zwraca błąd 403 dla pracownika', async () => {
       // Sprawdza brak uprawnień pracownika do edycji (403).
       const res = await workerAgent.patch(`/api/users/${createdUserId}`).send({
